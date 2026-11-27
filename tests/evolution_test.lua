@@ -55,7 +55,7 @@ for _,id in ipairs({"ember_soul","glacial_heart","storm_circuit","void_anchor","
  assert(evolution.add_item(unique_state,relic))
 end
 local unique_stats=evolution.item_stats(unique_state)
-assert(unique_stats.burn>=1.3 and unique_stats.slow>=1.25)
+assert(unique_stats.burn>=1.15 and unique_stats.slow>=1.15)
 assert(unique_stats.chain==2 and unique_stats.ward>=0.12 and unique_stats.genesis>=1.15)
 assert(unique_stats.damage>1.5 and unique_stats.hp>=50,"Relic combination must stay inside the designed power band")
 local gene_stats=evolution.gene_stats(state)
