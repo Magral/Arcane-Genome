@@ -19,6 +19,7 @@ function M.complete(meta,run)
  -- This makes the full 30-point inheritance tree a long-term, ~30-run goal.
  local earned=(seconds>=1200 or bosses>=3) and 1 or 0
  local legacy=meta.legacy
+ local granted=false
  if earned>0 and legacy.points<30 then
   for offset=0,#order-1 do
    local index=(legacy.runs+offset)%#order+1
@@ -26,11 +27,12 @@ function M.complete(meta,run)
    if legacy[stat]<10 then
     legacy[stat]=legacy[stat]+1
     legacy.points=legacy.points+1
+    granted=true
     break
    end
   end
-  if legacy.points>=30 then earned=0 end
  end
+ earned=granted and 1 or 0
  legacy.runs=legacy.runs+1
  return earned,legacy
 end
