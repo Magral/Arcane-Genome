@@ -10,7 +10,12 @@ local laboratory = require "game.laboratory"
 local biome_system = require "game.biome"
 local boss_system = require "game.boss"
 local mutations = require "game.mutations"
-local dungeon = require "game.dungeon"\nlocal boss_visual = require "game.boss_visual"\nlocal quest_system = require "game.quests"\nlocal contract_system = require "game.contracts"\nlocal run_modes = require "game.run_mode"\nlocal legacy_system = require "game.legacy"
+local dungeon = require "game.dungeon"
+local boss_visual = require "game.boss_visual"
+local quest_system = require "game.quests"
+local contract_system = require "game.contracts"
+local run_modes = require "game.run_mode"
+local legacy_system = require "game.legacy"
 local persist_profile
 local MOVE_SPEED = 230
 local MAX_PARTICLES = 72
