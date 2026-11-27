@@ -198,6 +198,7 @@ function init(self)
 end
 function update(self,dt)
     self.time=self.time+dt
+    if self.progress.choices then return end
     local delta=self.target-self.world
     local distance=vmath.length(delta)
     self.moving=distance>3
