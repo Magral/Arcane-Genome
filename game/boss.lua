@@ -54,6 +54,6 @@ function M.update(enemy,px,py,dt)
  return 0
 end
 function M.damage_multiplier(enemy)
- return enemy.boss_phase==2 and 1.12 or 1
+ return enemy.boss_phase==2 and 0.88 or 1
 end
 return M
