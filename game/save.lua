@@ -77,5 +77,13 @@ function M.store(profile,storage)
  if not ok or result==false then return false,err or result or "save_failed" end
  return true
 end
+function M.award_meta_xp(profile,amount)
+ local meta=profile.meta
+ local old_points=math.floor(meta.total_xp/100)
+ meta.total_xp=meta.total_xp+math.max(0,math.floor(amount or 0))
+ local new_points=math.floor(meta.total_xp/100)
+ meta.lab_points=meta.lab_points+(new_points-old_points)
+ return new_points-old_points
+end
 function M.copy(value) return copy(value) end
 return M
