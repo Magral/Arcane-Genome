@@ -1,0 +1,18 @@
+animations {
+ id: "wisp"
+ images { image: "/assets/enemy_wisp.png" }
+ fps: 1
+ playback: PLAYBACK_LOOP_FORWARD
+}
+animations {
+ id: "stalker"
+ images { image: "/assets/enemy_stalker.png" }
+ fps: 1
+ playback: PLAYBACK_LOOP_FORWARD
+}
+animations {
+ id: "elite"
+ images { image: "/assets/enemy_elite.png" }
+ fps: 1
+ playback: PLAYBACK_LOOP_FORWARD
+}
