@@ -157,6 +157,22 @@ function M.add_item(state,item)
  state.items[#state.items+1]=copy
  return true
 end
+function M.gene_stats(state)
+ local out={damage=1,rate=1,hp=0,fire=1,ice=1,lightning=1}
+ for id,count in pairs(state.genes or {}) do
+  local info=gene_catalog[id]
+  local stacks=math.min(2,math.max(0,count or 0))
+  if info and stacks>0 then
+   out.damage=out.damage+(info.damage or 0)*stacks
+   out.rate=out.rate+(info.rate or 0)*stacks
+   out.hp=out.hp+(info.hp or 0)*stacks
+   out.fire=out.fire+(info.fire or 0)*stacks
+   out.ice=out.ice+(info.ice or 0)*stacks
+   out.lightning=out.lightning+(info.lightning or 0)*stacks
+  end
+ end
+ return out
+end
 function M.item_upgrade_preview(state,index)
  local item=state.items[index]
  if not item then return nil,"unknown_relic" end
