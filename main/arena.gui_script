@@ -364,6 +364,7 @@ function update(self,dt)
     self.autosave_timer=self.autosave_timer-dt
     if self.autosave_timer<=0 then persist_profile(self);self.autosave_timer=10 end
     if self.progress.choices then return end
+    if self.lab_open then refresh_lab(self);return end
     local delta=self.target-self.world
     local distance=vmath.length(delta)
     self.moving=distance>3
@@ -454,19 +455,7 @@ function update(self,dt)
         persist_profile(self)
         self.run_saved=true
     end
-    if self.lab_open then
-        local lines={"GENE TREE  |  GENERATION 0 -> 1 -> 2"}
-        for _,entry in ipairs(laboratory.tree()) do
-            local owned=(self.evolution.genes[entry.result] or 0)>0 and " [OWNED]" or ""
-            lines[#lines+1]=entry.result.."  <=  "..entry.parents[1].." + "..entry.parents[2]..owned
-        end
-        local synergies={}
-        for _,synergy in ipairs(self.evolution.synergies) do synergies[#synergies+1]=synergy.name end
-        gui.set_text(self.lab_tree,table.concat(lines,"\n").."\nSYNERGIES: "..(#synergies>0 and table.concat(synergies,", ") or "нет активных"))
-        local relic=self.evolution.items[self.selected_relic]
-        gui.set_text(self.lab_relic,relic and (relic.name.."  "..string.upper(relic.rarity or "rare").."  LV "..(relic.level or 1).."/5") or "Реликвии не найдены")
-        if self.lab_parent then gui.set_text(self.lab_actions,"ВЫБРАН: "..self.lab_parent.."  |  BREED: выбрать второго родителя") end
-    end
+    if self.lab_open then refresh_lab(self) end
     local synergy_rate=1
     for _,synergy in ipairs(self.evolution.synergies) do synergy_rate=synergy_rate*(1+(synergy.rate or 0)) end
     self.cast_timer=self.cast_timer-dt*synergy_rate
