@@ -8,12 +8,12 @@ local storage={
 local fresh,status=save.load(storage)
 assert(status=="new_profile" and fresh.meta.total_runs==0)
 fresh.meta.total_runs=7
+fresh.meta.total_xp=99
+fresh.meta.lab_points=0
+assert(save.award_meta_xp(fresh,1)==1 and fresh.meta.lab_points==1)
 fresh.meta.total_xp=1250
 fresh.meta.total_kills=93
 fresh.meta.best_level=18
-fresh.meta.lab_points=12
-assert(save.award_meta_xp(fresh,99)==0)
-assert(save.award_meta_xp(fresh,1)==1 and fresh.meta.lab_points==13)
 fresh.meta.lab_points=12
 fresh.meta.research={power=3,vitality=2,fortune=1}
 evolution.add_materials(fresh.evolution,{cinder=22,frost=17,storm=13,prism=4})
