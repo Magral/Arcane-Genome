@@ -55,11 +55,13 @@ local function spawn_projectile(self, target)
     local synergy_damage=1
     local synergy_rate=1
     local synergy_jumps=0
+    local synergy_slow=1
     local synergy_element=1
     for _,synergy in ipairs(self.evolution.synergies) do
         synergy_damage=synergy_damage*(1+(synergy.damage or 0))
         synergy_rate=synergy_rate*(1+(synergy.rate or 0))
         synergy_jumps=synergy_jumps+(synergy.jumps or 0)
+        synergy_slow=synergy_slow*(1+(synergy.slow or 0))
         synergy_element=synergy_element*(1+(synergy[spell_element] or 0))
     end
     local start = self.center + v(24, 8)
@@ -78,7 +80,7 @@ local function spawn_projectile(self, target)
     self.projectiles[#self.projectiles + 1] = {
         node=node, halo=halo, pos=start, dir=aim/length,
         speed=self.element_stats[self.element].speed, damage=self.element_stats[self.element].damage*self.progress.damage*item_stats.damage*(item_stats[spell_element] or 1)*(branch and branch.damage or 1)*synergy_damage*synergy_element,
-        life=1.7, target=target, element=self.element, chain_jumps=2+synergy_jumps+(branch and (branch.jumps or 0) or 0), branch=branch
+        life=1.7, target=target, element=self.element, chain_jumps=2+synergy_jumps+(branch and (branch.jumps or 0) or 0), branch=branch, hit_radius=22*(branch and (branch.radius or 1) or 1), synergy_slow=synergy_slow
     }
     for i=1,5 do spawn_particle(self,start.x,start.y,element.glow,70) end
 end
@@ -336,12 +338,13 @@ function update(self,dt)
         p.pos=p.pos+p.dir*p.speed*dt
         gui.set_position(p.node,p.pos)
         gui.set_position(p.halo,p.pos)
-        if p.target.alive and p.target.screen_pos and vmath.length(p.pos-p.target.screen_pos)<22 then
+        if p.target.alive and p.target.screen_pos and vmath.length(p.pos-p.target.screen_pos)<(p.hit_radius or 22) then
             local killed=combat.damage(p.target,p.damage)
+            if p.branch and p.branch.heal then self.player_hp=math.min(self.player_max_hp,self.player_hp+p.branch.heal) end
             if p.element==1 then
                 effects.apply(p.target,"burn",1.5,3)
             elseif p.element==2 then
-                effects.apply(p.target,"freeze",nil,p.branch and p.branch.slow or 1.4)
+                effects.apply(p.target,"freeze",nil,(p.branch and p.branch.slow or 1.4)*p.synergy_slow)
             else
                 effects.apply(p.target,"chain",2.5,0.2)
                 local chained=0
