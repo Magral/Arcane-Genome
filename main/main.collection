@@ -1,0 +1,7 @@
+name: "main"
+embedded_instances {
+  id: "controller"
+  data: "components {\n id: \"controller\"\n component: \"/main/controller.script\"\n position { x: 0 y: 0 z: 0 }\n rotation { x: 0 y: 0 z: 0 w: 1 }\n}\n"
+  position { x: 0 y: 0 z: 0 }
+  rotation { x: 0 y: 0 z: 0 w: 1 }
+}
