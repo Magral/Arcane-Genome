@@ -1,6 +1,7 @@
 -- Генетическая эволюция: ресурсы, скрещивание, синергии, ветви чар и реликвии.
 local M={}
 local resource_types={"cinder","frost","storm","prism"}
+local resource_info={cinder={name="Пепел",rarity="common"},frost={name="Иней",rarity="common"},storm={name="Штормовой осколок",rarity="uncommon"},prism={name="Призма",rarity="rare"}}
 local recipes={
  {id="emberheart",a="cinder",b="cinder",cost=4,result="emberheart",name="Сердце пламени"},
  {id="glacier",a="frost",b="frost",cost=4,result="glacier",name="Ледяное ядро"},
@@ -29,6 +30,7 @@ function M.add_materials(state,drop)
  for _,kind in ipairs(resource_types) do state.materials[kind]=state.materials[kind]+math.max(0,(drop and drop[kind]) or 0) end
 end
 function M.recipe_list() return recipes end
+function M.material_info(kind) return resource_info[kind] end
 function M.craft(state,id)
  local recipe
  for _,r in ipairs(recipes) do if r.id==id then recipe=r;break end end
