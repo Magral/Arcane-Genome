@@ -8,6 +8,12 @@ local effects=lab.research_effects(profile)
 assert(effects.damage==1.04 and effects.max_hp==5 and effects.loot_bonus==0.2)
 local fortune_cost=lab.research(profile,"fortune")
 assert(fortune_cost and profile.meta.research.fortune==2)
+assert(lab.research_cost(profile,"fortune")==7)
+profile.meta.lab_points=100
+for _=1,3 do assert(lab.research(profile,"fortune")) end
+local capped,cap_reason=lab.research(profile,"fortune")
+assert(not capped and cap_reason=="max_level" and profile.meta.research.fortune==5)
+assert(lab.research_cost(profile,"fortune")==nil)
 local state=evolution.new()
 local base_card=lab.gene_card("emberheart",2)
 assert(base_card and base_card.generation==0 and base_card.count==2 and base_card.stats.fire==0.12)
