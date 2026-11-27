@@ -240,6 +240,10 @@ local function rebuild_room_geometry(self)
         local node=box(room_screen(self,point.x,point.y),v(22,22),tint,45)
         self.room_nodes[#self.room_nodes+1]={node=node,x=point.x,y=point.y,kind=point.kind,point=point}
     end
+    if layout.hazard then
+        local node=box(room_screen(self,layout.hazard.x,layout.hazard.y),v(28,28),c(1,0.4,0.1),45)
+        self.room_nodes[#self.room_nodes+1]={node=node,kind="hazard",x=layout.hazard.x,y=layout.hazard.y}
+    end
     local secret=layout.secret
     if secret then
         local node=circle(room_screen(self,secret.x,secret.y),10,c(0.85,0.45,1,0.22))
@@ -248,6 +252,13 @@ local function rebuild_room_geometry(self)
 end
 update_room_geometry=function(self)
     for _,entry in ipairs(self.room_nodes or {}) do
+        if entry.kind=="hazard" then
+            local h=dungeon.hazard_state(self.active_room or self.route_room,self.time)
+            if h then
+                entry.x,entry.y=h.x,h.y
+                gui.set_color(entry.node,h.active and c(1,0.15,0.1) or h.warning and c(1,0.8,0.2) or c(0.4,0.3,0.25))
+            end
+        end
         gui.set_position(entry.node,room_screen(self,entry.x,entry.y))
         if entry.kind=="secret" then gui.set_enabled(entry.node,entry.point.discovered and not entry.point.claimed) end
         if entry.point then gui.set_enabled(entry.node,not entry.point.claimed and (entry.kind~="secret" or entry.point.discovered)) end
@@ -677,6 +688,12 @@ function update(self,dt)
         if vmath.length(self.target-self.world)<3 then self.target=self.world end
     end
     update_room_interactions(self)
+    self.hazard_cooldown=math.max(0,(self.hazard_cooldown or 0)-dt)
+    local hazard_damage=dungeon.hazard_hit(self.active_room or self.route_room,self.time,self.world.x,self.world.y)
+    if hazard_damage>0 and self.hazard_cooldown<=0 then
+        self.player_hp=math.max(0,self.player_hp-hazard_damage)
+        self.hazard_cooldown=1
+    end
     -- Изометрическая проекция с повторяющейся процедурной сеткой.
     for _,tile in ipairs(self.tiles) do
         local wx,wy=tile.x*TILE-self.world.x, tile.y*TILE-self.world.y
