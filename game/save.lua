@@ -10,7 +10,7 @@ local function copy(value,depth)
  return out
 end
 local function defaults()
- return {version=M.VERSION,meta={total_runs=0,total_kills=0,total_xp=0,best_level=1,lab_points=0,research={power=0,vitality=0,fortune=0},boss_kills=0,biomes_seen={}},evolution={materials={cinder=0,frost=0,storm=0,prism=0},genes={},synergies={},branches={},items={},crafted=0},unlocked={}}
+ return {version=M.VERSION,meta={total_runs=0,total_kills=0,total_xp=0,best_level=1,total_run_seconds=0,best_run_seconds=0,long_runs=0,deepest_room=1,lab_points=0,research={power=0,vitality=0,fortune=0},boss_kills=0,biomes_seen={}},evolution={materials={cinder=0,frost=0,storm=0,prism=0},genes={},synergies={},branches={},items={},crafted=0},unlocked={}}
 end
 local function valid_number(v,lo,hi)
  return type(v)=="number" and v==v and v>=lo and v<=hi
@@ -19,8 +19,8 @@ local function normalize(data)
  local p=defaults()
  if type(data)~="table" then return p end
  local meta=type(data.meta)=="table" and data.meta or {}
- for _,k in ipairs({"total_runs","total_kills","total_xp","best_level","lab_points","boss_kills"}) do
-  local lo=k=="best_level" and 1 or 0
+ for _,k in ipairs({"total_runs","total_kills","total_xp","best_level","total_run_seconds","best_run_seconds","long_runs","deepest_room","lab_points","boss_kills"}) do
+  local lo=(k=="best_level" or k=="deepest_room") and 1 or 0
   if valid_number(meta[k],lo,1000000000) then p.meta[k]=math.floor(meta[k]) end
  end
  local research=type(meta.research)=="table" and meta.research or {}
