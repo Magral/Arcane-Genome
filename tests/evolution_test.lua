@@ -30,15 +30,22 @@ local branch=evolution.branch_stats("ice","permafrost")
 assert(branch and branch.damage==1.2 and branch.slow==1.5)
 local owned={emberheart=true,glacier=true,tempest=true,prismatic=true}
 assert(#evolution.activate_synergies(state,owned)==4,"Base pair and triad synergies should activate")
-local hybrid_owned={thermal_heart=true,tempest=true}
-local hybrid_synergies=evolution.activate_synergies(state,hybrid_owned)
-assert(#hybrid_synergies==1 and hybrid_synergies[1].id=="magma_storm")
+local hybrid_cases={
+ {{thermal_heart=true,tempest=true},"magma_storm"},
+ {{crystal_aegis=true,thunderfrost=true},"polar_circuit"},
+ {{phoenix_prism=true,arcane_conduit=true},"genesis_loop"}}
+for _,case in ipairs(hybrid_cases) do
+ local hybrid_synergies=evolution.activate_synergies(state,case[1])
+ assert(#hybrid_synergies==1 and hybrid_synergies[1].id==case[2],"Hybrid gene synergy should activate")
+end
 local item=evolution.roll_item(12,0)
 assert(item==nil or item.rarity=="rare" or item.rarity=="epic" or item.rarity=="legendary")
 assert(evolution.add_item(state,{id="test_relic",damage=0.1,fire=0.2}))
 local item_stats=evolution.item_stats(state)
 assert(item_stats.damage>1 and item_stats.fire>1)
-assert(evolution.roll_item(1234,0)==nil or evolution.roll_item(1234,0).id==evolution.roll_item(1234,0).id,"Relic generation must be deterministic")
+local deterministic_a=evolution.roll_item(1234,0)
+local deterministic_b=evolution.roll_item(1234,0)
+assert((deterministic_a==nil and deterministic_b==nil) or (deterministic_a and deterministic_b and deterministic_a.id==deterministic_b.id),"Relic generation must be deterministic")
 local totals={rare=0,epic=0,legendary=0}
 for seed=1,50000 do
  local drop=evolution.roll_item(seed,0)
@@ -60,4 +67,10 @@ for seed=1,20000 do local d=loot.drop(seed,"elite",0);assert(d.xp==8);rare_xp=ra
 assert(rare_xp==160000,"Elite XP reward must remain stable")
 local common=loot.drop(123,"wisp",0)
 assert(common.xp==3 and type(common.materials)=="table")
-print("OK: crafting, six crossbreeds, six synergies, spell branches, relic rarity and 100000 seeded balance samples")
+local material_drop_count=0
+for seed=1,50000 do
+ local drop=loot.drop(seed,"wisp",0)
+ if drop.materials.cinder+drop.materials.frost+drop.materials.storm+drop.materials.prism>0 then material_drop_count=material_drop_count+1 end
+end
+assert(material_drop_count>7500 and material_drop_count<10500,"Common enemy material drop rate should remain near 18%")
+print("OK: crafting, six crossbreeds, seven synergies, spell branches, relic rarity and 150000 seeded balance samples")
