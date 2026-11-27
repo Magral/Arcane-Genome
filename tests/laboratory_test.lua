@@ -15,7 +15,7 @@ state.genes.emberheart=1
 state.genes.glacier=1
 local partners=lab.compatible_partners(state,"emberheart")
 assert(#partners==1 and partners[1].id=="glacier" and partners[1].result=="thermal_heart")
-local no_partners=lab.compatible_partners(state,"prismatic")
+local no_partners=lab.compatible_partners(state,"tempest_aegis")
 assert(#no_partners==0)
 evolution.add_materials(state,{cinder=100,frost=100,storm=100,prism=20})
 local first=lab.tree()
