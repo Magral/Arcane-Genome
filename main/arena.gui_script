@@ -52,6 +52,10 @@ local function spawn_projectile(self, target)
     local item_stats=evolution.item_stats(self.evolution)
     local spell_element=({"fire","ice","lightning"})[self.element]
     local branch=evolution.branch_stats(spell_element,self.evolution.branches[spell_element])
+    local synergy_damage=1
+    local synergy_rate=1
+    local synergy_jumps=0
+    for _,synergy in ipairs(self.evolution.synergies) do synergy_damage=synergy_damage*(1+(synergy.damage or 0));synergy_rate=synergy_rate*(1+(synergy.rate or 0));synergy_jumps=synergy_jumps+(synergy.jumps or 0) end
     local start = self.center + v(24, 8)
     local aim = target.screen_pos - start
     local length = vmath.length(aim)
@@ -67,8 +71,8 @@ local function spawn_projectile(self, target)
     local halo = circle(start, 15, element.glow)
     self.projectiles[#self.projectiles + 1] = {
         node=node, halo=halo, pos=start, dir=aim/length,
-        speed=self.element_stats[self.element].speed, damage=self.element_stats[self.element].damage*self.progress.damage*item_stats.damage*(item_stats[spell_element] or 1)*(branch and branch.damage or 1),
-        life=1.7, target=target, element=self.element
+        speed=self.element_stats[self.element].speed*(branch and (branch.rate or 1) or 1), damage=self.element_stats[self.element].damage*self.progress.damage*item_stats.damage*(item_stats[spell_element] or 1)*(branch and branch.damage or 1)*synergy_damage,
+        life=1.7, target=target, element=self.element, chain_jumps=2+synergy_jumps, branch=branch
     }
     for i=1,5 do spawn_particle(self,start.x,start.y,element.glow,70) end
 end
@@ -286,7 +290,7 @@ function update(self,dt)
                 end
             end
             evolution.add_materials(self.evolution,item.materials)
-            if item.item then evolution.add_item(self.evolution,item.item) end
+            if item.item then evolution.add_item(self.evolution,item.item);local relic_stats=evolution.item_stats(self.evolution);self.player_max_hp=100+relic_stats.hp;self.player_hp=math.min(self.player_max_hp,self.player_hp+relic_stats.hp) end
             gui.delete_node(item.node);gui.delete_node(item.core)
             self.last_drop={xp=item.xp,materials=item.materials,item=item.item}
             table.remove(self.pickups,i)
@@ -296,7 +300,9 @@ function update(self,dt)
     gui.set_text(self.material_label,"C "..mats.cinder.."  F "..mats.frost.."  S "..mats.storm.."  P "..mats.prism)
     if self.last_drop then gui.set_text(self.status_label,"+"..self.last_drop.xp.." XP  "..(self.last_drop.item and self.last_drop.item.name or "геноматериалы")) end
     if self.player_hp<=0 then gui.set_text(self.title,"DEFEATED  /  TAP TO RESTART") end
-    self.cast_timer=self.cast_timer-dt
+    local synergy_rate=1
+    for _,synergy in ipairs(self.evolution.synergies) do synergy_rate=synergy_rate*(1+(synergy.rate or 0)) end
+    self.cast_timer=self.cast_timer-dt*synergy_rate
     if self.cast_timer<=0 then
         local current=self.element
         self.cast_timer=self.element_stats[current].cooldown*self.progress.cooldown
@@ -325,12 +331,12 @@ function update(self,dt)
             if p.element==1 then
                 effects.apply(p.target,"burn",1.5,3)
             elseif p.element==2 then
-                effects.apply(p.target,"freeze",nil,1.4)
+                effects.apply(p.target,"freeze",nil,p.branch and p.branch.slow or 1.4)
             else
                 effects.apply(p.target,"chain",2.5,0.2)
                 local chained=0
                 for _,other in ipairs(self.enemies) do
-                    if other~=p.target and other.alive and chained<2 and vmath.length(other.screen_pos-p.target.screen_pos)<105 then
+                    if other~=p.target and other.alive and chained<(p.chain_jumps or 2) and vmath.length(other.screen_pos-p.target.screen_pos)<105 then
                         local chain_kill=combat.damage(other,p.damage*0.45)
                         effects.apply(other,"chain",1.5,0.2)
                         if chain_kill then award_enemy(self,other) end
