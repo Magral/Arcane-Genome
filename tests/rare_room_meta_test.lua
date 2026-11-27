@@ -15,7 +15,9 @@ for seed=1,500 do
 end
 local p=save.defaults()
 p.meta.total_run_seconds=3600;p.meta.best_run_seconds=3600;p.meta.long_runs=1;p.meta.deepest_room=8
-local storage={save=function(_,v) storage.data=save.copy(v);return true end,load=function() return storage.data end}
+local storage={}
+storage.save=function(_,v) storage.data=save.copy(v);return true end
+storage.load=function() return storage.data end
 assert(save.store(p,storage))
 local loaded=save.load(storage)
 assert(loaded.version==2 and loaded.meta.total_run_seconds==3600 and loaded.meta.best_run_seconds==3600)
