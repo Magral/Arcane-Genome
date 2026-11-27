@@ -241,7 +241,7 @@ local function rebuild_room_geometry(self)
         self.room_nodes[#self.room_nodes+1]={node=node,x=obstacle.x,y=obstacle.y,kind="obstacle"}
     end
     for _,point in ipairs(dungeon.point_positions(self.active_room or self.route_room)) do
-        local tint=point.kind=="chest" and c(1,0.72,0.18) or point.kind=="event" and c(0.35,0.9,0.75) or c(0.8,0.55,1)
+        local tint=point.kind=="chest" and c(1,0.72,0.18) or point.kind=="event" and c(0.35,0.9,0.75) or point.kind=="npc" and c(0.95,0.72,0.28) or c(0.8,0.55,1)
         local node=box(room_screen(self,point.x,point.y),v(22,22),tint,45)
         self.room_nodes[#self.room_nodes+1]={node=node,x=point.x,y=point.y,kind=point.kind,point=point}
     end
@@ -401,6 +401,7 @@ local function enter_route_room(self,choice)
     local index,ok=dungeon.advance(self.route,self.route_index,choice)
     if not ok then return false end
     self.route_index=index
+    self.difficulty_scale=run_modes.scale(self.run_difficulty or "normal",index-1)
     self.route_room=dungeon.current(self.route,index)
     contract_system.record(self.contracts,"rooms",1)
     quest_system.record(self.quests,"rooms",1)
