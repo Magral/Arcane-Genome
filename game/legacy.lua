@@ -12,20 +12,24 @@ function M.normalize(value)
 end
 function M.complete(meta,run)
  meta.legacy=M.normalize(meta.legacy)
- local score=math.floor(math.max(0,run.seconds or 0)/1800)+math.floor(math.max(0,run.bosses or 0)/3)
- local requested=math.min(3,score)
+ run=type(run)=="table" and run or {}
+ local seconds=math.max(0,tonumber(run.seconds) or 0)
+ local bosses=math.max(0,tonumber(run.bosses) or 0)
+ -- One legacy point per qualifying run: 20 minutes OR three boss kills.
+ -- This makes the full 30-point inheritance tree a long-term, ~30-run goal.
+ local earned=(seconds>=1200 or bosses>=3) and 1 or 0
  local legacy=meta.legacy
- local earned=0
- for i=1,requested do
-  local granted=false
+ if earned>0 and legacy.points<30 then
   for offset=0,#order-1 do
-   local index=(legacy.runs+i+offset-1)%#order+1
+   local index=(legacy.runs+offset)%#order+1
    local stat=order[index]
    if legacy[stat]<10 then
-    legacy[stat]=legacy[stat]+1;legacy.points=legacy.points+1;earned=earned+1;granted=true;break
+    legacy[stat]=legacy[stat]+1
+    legacy.points=legacy.points+1
+    break
    end
   end
-  if not granted then break end
+  if legacy.points>=30 then earned=0 end
  end
  legacy.runs=legacy.runs+1
  return earned,legacy
