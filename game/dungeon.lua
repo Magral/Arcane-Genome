@@ -92,6 +92,10 @@ local function layout(seed,template,no_secret,biome)
  room.event_id=({"gene_surge","cache","ambush","healing_spring","merchant","altar","wanderer"})[math.floor(random()*7)+1]
  local hazard=place_point(room,random,"hazard",occupied)
  if hazard then hazard.phase=random()*6;hazard.period=3;hazard.damage=5;room.hazard=hazard end
+ local mechanism=place_point(room,random,"mechanism",occupied)
+ if mechanism then room.mechanism=mechanism;room.points[#room.points+1]=mechanism end
+ local blocker=place_point(room,random,"blocker",occupied)
+ if blocker then room.blocker=blocker end
  room.event_seed=math.floor(random()*2147483646)+1
  room.width_units=(W-2)*TILE;room.height_units=(H-2)*TILE
  return room
@@ -216,9 +220,25 @@ end
 function M.point_positions(room)
  local layout=room and (room.layout or room);return layout and layout.points or {}
 end
+function M.blocker_state(room,time)
+ local g=room and (room.layout or room)
+ if not g or not g.blocker or g.mechanism and g.mechanism.claimed then return nil end
+ return {x=g.blocker.x+math.sin(time*1.2)*18,y=g.blocker.y,radius=18}
+end
+function M.move_dynamic(room,time,x,y,dx,dy,radius)
+ local nx,ny=M.move(room,x,y,dx,dy,radius)
+ local b=M.blocker_state(room,time)
+ if b then
+  local limit=(radius or 12)+b.radius
+  local before=(x-b.x)^2+(y-b.y)^2
+  local after=(nx-b.x)^2+(ny-b.y)^2
+  if after<limit^2 and after<before then return x,y end
+ end
+ return nx,ny
+end
 function M.hazard_state(room,time)
  local g=room and (room.layout or room);local h=g and g.hazard
- if not h then return nil end
+ if not h or g.mechanism and g.mechanism.claimed then return nil end
  local phase=(time+h.phase)%h.period
  return {x=h.x+math.sin(time*1.5+h.phase)*24,y=h.y,warning=phase<0.8,active=phase>=0.8 and phase<1.4,damage=h.damage}
 end
