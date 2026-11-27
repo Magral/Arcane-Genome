@@ -44,12 +44,19 @@ end
 function M.crossbreed(state,a,b)
  return evolution.crossbreed(state,a,b)
 end
+function M.relic_upgrade_cost(state,index)
+ local item=state.items[index]
+ if not item then return nil,"unknown_relic" end
+ local level=item.level or 1
+ if level>=5 then return nil,"max_level" end
+ return {cinder=2+level,frost=2+level,storm=level,prism=level>=3 and 1 or 0}
+end
 function M.upgrade_relic(state,index)
  local item=state.items[index]
  if not item then return false,"unknown_relic" end
  local level=item.level or 1
  if level>=5 then return false,"max_level" end
- local cost={cinder=2+level,frost=2+level,storm=level,prism=level>=3 and 1 or 0}
+ local cost=M.relic_upgrade_cost(state,index)
  for k,v in pairs(cost) do if state.materials[k]<v then return false,"missing_materials" end end
  for k,v in pairs(cost) do state.materials[k]=state.materials[k]-v end
  item.level=level+1
