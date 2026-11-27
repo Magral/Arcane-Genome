@@ -465,7 +465,7 @@ local function create_boss_visual(self,enemy)
             if code and code>0 then
                 local color=model.palette[code] or model.palette[2]
                 local node=box(enemy.screen_pos or self.center,v(cell,cell),c(color[1],color[2],color[3]))
-                enemy.visual_pixels[#enemy.visual_pixels+1]={node=node,x=(col-4)*cell,y=(4-row)*cell,core=code==4}
+                enemy.visual_pixels[#enemy.visual_pixels+1]={node=node,x=(col-4)*cell,y=(4-row)*cell,core=code==4,size=cell}
             end
         end
     end
@@ -488,6 +488,7 @@ local function update_boss_visual(self,enemy,dt)
     local center=enemy.screen_pos or self.center
     for _,part in ipairs(enemy.visual_pixels) do
         gui.set_position(part.node,center+v(part.x,part.y+pose.bob))
+        gui.set_size(part.node,v(part.size*pose.scale/model.scale,part.size*pose.scale/model.scale))
         if part.core then
             local palette=model.palette[4]
             gui.set_color(part.node,c(palette[1],palette[2],palette[3],0.72+pose.pulse*0.28))
@@ -864,20 +865,24 @@ function update(self,dt)
         self.hazard_cooldown=1
     end
     -- Изометрическая проекция с повторяющейся процедурной сеткой.
-    for _,tile in ipairs(self.tiles) do
-        local wx,wy=tile.x*TILE-self.world.x, tile.y*TILE-self.world.y
+    self.world_render_timer=(self.world_render_timer or 0)-dt
+    if self.world_render_timer<=0 then
+        self.world_render_timer=1/30
+        for _,tile in ipairs(self.tiles) do
+            local wx,wy=tile.x*TILE-self.world.x, tile.y*TILE-self.world.y
         local sx=(wx-wy)*0.5
         local sy=(wx+wy)*0.25
         local span_x=self.w+TILE*4
         local span_y=self.h+TILE*4
         sx=((sx+span_x*0.5)%span_x)-span_x*0.5+self.center.x
         sy=((sy+span_y*0.5)%span_y)-span_y*0.5+self.center.y
-        gui.set_position(tile.node,v(sx,sy))
-    end
-    for _,d in ipairs(self.decor) do
+            gui.set_position(tile.node,v(sx,sy))
+        end
+        for _,d in ipairs(self.decor) do
         local p=self.center+v(d.x-self.world.x*0.5,d.y-self.world.y*0.25)
-        gui.set_position(d.base,p)
-        gui.set_position(d.rune,p+v(0,8+math.sin(self.time*2+d.x)*2))
+            gui.set_position(d.base,p)
+            gui.set_position(d.rune,p+v(0,8+math.sin(self.time*2+d.x)*2))
+        end
     end
     -- Персонаж остаётся в центре камеры; ноги/плащ меняют фазу шага.
     local bob=self.moving and math.sin(self.time*13)*3 or math.sin(self.time*3)*1.5
@@ -1043,7 +1048,7 @@ function update(self,dt)
             end
         end
     end
-    if self.kills>0 and self.kills%5==0 and self.last_route_kill~=self.kills and self.route_index<#self.route and not self.secret_room_active then
+    if self.kills>0 and self.kills%5==0 and self.last_route_kill~=self.kills and (self.route_index<#self.route or self.run_difficulty=="endless") and not self.secret_room_active then
         self.last_route_kill=self.kills
         open_route_choice(self)
     end
