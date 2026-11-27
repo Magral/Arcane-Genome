@@ -189,7 +189,7 @@ local function refresh_lab(self)
         local generation=entry.generation==0 and "G0" or ("G"..entry.generation)
         local mark=count>0 and (" x"..count) or " -"
         local selected=self.lab_parent==entry.id and " >" or ""
-        gui.set_text(entry.node,generation.." "..(info and info.name or entry.id)..mark..selected)
+        gui.set_text(entry.node,generation.." "..(info and info.name or entry.id)..mark..selected.."\\n"..entry.parents[1].." + "..entry.parents[2])
         gui.set_color(entry.node,count>0 and c(0.55,0.95,0.82) or c(0.45,0.48,0.6))
     end
     local selected=self.lab_selected_gene and laboratory.gene_card(self.lab_selected_gene,self.evolution.genes[self.lab_selected_gene] or 0)
@@ -347,7 +347,7 @@ function init(self)
     for i,entry in ipairs(laboratory.tree()) do
         local col=(i-1)%2
         local row=math.floor((i-1)/2)
-        local node=gui.new_text_node(v(w*(col==0 and 0.28 or 0.72),h*(0.72-row*0.035)),"")
+        local node=gui.new_text_node(v(w*(col==0 and 0.28 or 0.72),h*(0.72-row*0.04)),"")
         gui.set_color(node,c(0.55,0.95,0.82))
         self.lab_gene_nodes[i]={node=node,id=entry.result,generation=entry.generation,parents=entry.parents}
     end
@@ -572,7 +572,7 @@ function on_input(self,action_id,action)
                 return true
             elseif action.y>=self.h*0.47 and action.y<=self.h*0.76 then
                 local col=action.x<self.w*0.5 and 1 or 2
-                local row=math.min(7,math.max(1,math.floor((0.74-action.y/self.h)/0.035)+1))
+                local row=math.min(7,math.max(1,math.floor((0.74-action.y/self.h)/0.04)+1))
                 select_lab_gene(self,(row-1)*2+col)
                 if self.last_evolution then gui.set_text(self.lab_tree,"ДЕРЕВО ГЕНОВ  |  "..self.last_evolution) end
                 return true
