@@ -137,8 +137,12 @@ local function award_enemy(self,enemy)
             gui.set_enabled(self.choice_labels[ci],true)
         end
     end
-    progression.add_materials(self.progress,drop.materials)
     self.last_drop=drop
+    local pickup_pos=enemy.screen_pos or self.center
+    local pickup_color=drop.materials>0 and c(0.35,1,0.62) or c(1,0.78,0.25)
+    local pickup_node=circle(pickup_pos,11,pickup_color)
+    local pickup_core=box(pickup_pos+v(0,2),v(7,7),c(0.98,0.96,0.75),45)
+    self.pickups[#self.pickups+1]={x=enemy.x,y=enemy.y,xp=drop.xp,materials=drop.materials,node=pickup_node,core=pickup_core,phase=0}
     enemy.respawn=2.5
     gui.set_enabled(enemy.node,false)
     gui.set_enabled(enemy.hp_bg,false)
@@ -258,8 +262,28 @@ function update(self,dt)
     end
     gui.set_text(self.health_label,"HP "..self.player_hp.." / "..self.player_max_hp)
     gui.set_text(self.progress_label,"LV "..self.progress.level.."  XP "..self.progress.xp.."/"..self.progress.next_xp.."  DNA "..self.progress.materials)
+    for i=#self.pickups,1,-1 do
+        local item=self.pickups[i]
+        item.phase=item.phase+dt
+        local dx,dy=item.x-self.world.x,item.y-self.world.y
+        local screen=self.center+v(dx*0.5-dy*0.5,dx*0.25+dy*0.25)
+        gui.set_position(item.node,screen+v(0,math.sin(item.phase*4)*4))
+        gui.set_position(item.core,screen+v(0,2+math.sin(item.phase*4)*4))
+        if math.sqrt(dx*dx+dy*dy)<28 then
+            if progression.add_xp(self.progress,item.xp) then
+                for ci,choice in ipairs(progression.roll_choices(self.progress)) do
+                    gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\\n"..choice.description)
+                    gui.set_enabled(self.choice_labels[ci],true)
+                end
+            end
+            progression.add_materials(self.progress,item.materials)
+            gui.delete_node(item.node);gui.delete_node(item.core)
+            self.last_drop={xp=item.xp,materials=item.materials}
+            table.remove(self.pickups,i)
+        end
+    end
     if self.last_drop then
-        gui.set_text(self.status_label,"+"..self.last_drop.xp.." XP  +"..self.last_drop.materials.." DNA")
+        gui.set_text(self.status_label,"Добыча: +"..self.last_drop.xp.." XP  +"..self.last_drop.materials.." DNA")
     end
     if self.player_hp<=0 then gui.set_text(self.title,"DEFEATED  /  TAP TO RESTART") end
     self.cast_timer=self.cast_timer-dt
