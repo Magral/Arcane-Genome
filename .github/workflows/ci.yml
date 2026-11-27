@@ -21,8 +21,8 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
       - name: Получение Bob
         run: curl -fL https://github.com/defold/defold/releases/latest/download/bob.jar -o bob.jar
-      - name: Проверка сборки HTML5
-        run: java -jar bob.jar --platform js-web resolve build bundle
+      - name: Сборка проекта Defold (WebAssembly)
+        run: java -jar bob.jar --platform wasm-web --archive resolve build bundle
