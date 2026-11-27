@@ -6,7 +6,7 @@ function M.normalize(value)
  local out=M.defaults()
  for _,k in ipairs({"power","vitality","fortune","points","runs"}) do
   local n=type(value)=="table" and tonumber(value[k]) or 0
-  if n and n==n then out[k]=math.max(0,math.min(k=="points" and 30 or 10,math.floor(n))) end
+  if n and n==n then out[k]=math.max(0,math.min(k=="runs" and 1000000000 or k=="points" and 30 or 10,math.floor(n))) end
  end
  return out
 end
