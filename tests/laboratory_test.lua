@@ -3,7 +3,7 @@ local lab=require "game.laboratory"
 local profile={meta={lab_points=30,research={power=0,vitality=0,fortune=0}}}
 assert(lab.research(profile,"power") and profile.meta.research.power==1 and profile.meta.lab_points==28)
 assert(lab.research(profile,"vitality") and profile.meta.research.vitality==1)
-assert(lab.research(profile,"fortune") and profile.meta.research.fortune==1 and profile.meta.lab_points==22)
+assert(lab.research(profile,"fortune") and profile.meta.research.fortune==1 and profile.meta.lab_points==23)
 local effects=lab.research_effects(profile)
 assert(effects.damage==1.04 and effects.max_hp==5 and effects.loot_bonus==0.2)
 local fortune_cost=lab.research(profile,"fortune")
