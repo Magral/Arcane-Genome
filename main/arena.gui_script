@@ -71,8 +71,8 @@ local function spawn_projectile(self, target)
     local halo = circle(start, 15, element.glow)
     self.projectiles[#self.projectiles + 1] = {
         node=node, halo=halo, pos=start, dir=aim/length,
-        speed=self.element_stats[self.element].speed*(branch and (branch.rate or 1) or 1), damage=self.element_stats[self.element].damage*self.progress.damage*item_stats.damage*(item_stats[spell_element] or 1)*(branch and branch.damage or 1)*synergy_damage,
-        life=1.7, target=target, element=self.element, chain_jumps=2+synergy_jumps, branch=branch
+        speed=self.element_stats[self.element].speed, damage=self.element_stats[self.element].damage*self.progress.damage*item_stats.damage*(item_stats[spell_element] or 1)*(branch and branch.damage or 1)*synergy_damage,
+        life=1.7, target=target, element=self.element, chain_jumps=2+synergy_jumps+(branch and (branch.jumps or 0) or 0), branch=branch
     }
     for i=1,5 do spawn_particle(self,start.x,start.y,element.glow,70) end
 end
@@ -290,7 +290,7 @@ function update(self,dt)
                 end
             end
             evolution.add_materials(self.evolution,item.materials)
-            if item.item then evolution.add_item(self.evolution,item.item);local relic_stats=evolution.item_stats(self.evolution);self.player_max_hp=100+relic_stats.hp;self.player_hp=math.min(self.player_max_hp,self.player_hp+relic_stats.hp) end
+            if item.item then evolution.add_item(self.evolution,item.item);self.player_max_hp=self.player_max_hp+(item.item.hp or 0);self.player_hp=math.min(self.player_max_hp,self.player_hp+(item.item.hp or 0)) end
             gui.delete_node(item.node);gui.delete_node(item.core)
             self.last_drop={xp=item.xp,materials=item.materials,item=item.item}
             table.remove(self.pickups,i)
@@ -305,7 +305,10 @@ function update(self,dt)
     self.cast_timer=self.cast_timer-dt*synergy_rate
     if self.cast_timer<=0 then
         local current=self.element
-        self.cast_timer=self.element_stats[current].cooldown*self.progress.cooldown
+        local item_stats=evolution.item_stats(self.evolution)
+        local spell_element=({"fire","ice","lightning"})[current]
+        local branch=evolution.branch_stats(spell_element,self.evolution.branches[spell_element])
+        self.cast_timer=self.element_stats[current].cooldown*self.progress.cooldown/(item_stats.rate or 1)/(branch and (branch.rate or 1) or 1)
         local target=nearest_enemy(self)
         if target then
             spawn_projectile(self,target)
