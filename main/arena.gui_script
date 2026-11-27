@@ -195,6 +195,7 @@ function init(self)
     self.cast_anim_timer=0
     self.particles={}
     self.projectiles={}
+    self.pickups={}
     make_arena(self)
     make_enemies(self)
     build_mage(self)
