@@ -37,7 +37,9 @@ function M.update_enemy(e,px,py,dt)
 end
 function M.damage(e,amount)
  if not e.alive then return false end
- e.hp=math.max(0,e.hp-math.max(0,amount or 0))
+ local incoming=math.max(0,amount or 0)
+ if e.mutation_id=="armored" then incoming=incoming*0.75 end
+ e.hp=math.max(0,e.hp-incoming)
  if e.hp==0 then e.alive=false;return true end
  return false
 end
