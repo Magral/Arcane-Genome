@@ -18,11 +18,9 @@ function M.new(state)
  if type(state.branch)=="string" and #state.branch<=48 then out.branch=state.branch end
  if state.stage==1 or state.stage==2 then out.stage=state.stage end
  if not out.active then out.branch=nil;out.stage=0 end
- for _,field in ipairs({"completed","claimed"}) do
-  if type(state[field])=="table" then
-   for npc,value in pairs(state[field]) do if chains[npc] and value==true then out[field][npc]=true end end
-  end
- end
+ for npc,value in pairs(type(state.completed)=="table" and state.completed or {}) do if chains[npc] and value==true then out.completed[npc]=true end end
+ local quest_ids={relic_hunt=true,gene_study=true,genesis=true,biome_survey=true,predator=true,deep=true}
+ for id,value in pairs(type(state.claimed)=="table" and state.claimed or {}) do if quest_ids[id] and value==true then out.claimed[id]=true end end
  if type(state.progress)=="table" then
   for key,value in pairs(state.progress) do
    local n=tonumber(value)
