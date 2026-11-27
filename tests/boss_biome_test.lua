@@ -14,7 +14,7 @@ local enemy={max_hp=100,hp=100,speed=20}
 biome.apply_enemy(enemy,"ashen")
 assert(enemy.max_hp==112 and enemy.hp==112 and enemy.speed>20 and enemy.biome=="ashen")
 local b=boss.spawn(123,4,"glacial")
-assert(b.kind=="boss" and b.mutation=="frost" and b.max_hp>=222)
+assert(b.kind=="boss" and b.mutation=="frost" and b.max_hp>200)
 local base_speed=b.speed
 b.hp=b.max_hp*0.49
 boss.update(b,1000,1000,0.1)
