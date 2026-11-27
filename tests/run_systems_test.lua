@@ -144,13 +144,15 @@ for i=1,50 do
  local gained=legacy.complete(long_term,{seconds=seconds,bosses=bosses})
  assert(gained==1 or i>30)
  local l=long_term.legacy
+ assert(l.runs==i)
  assert(l.points==math.min(i,30) and l.power<=10 and l.vitality<=10 and l.fortune<=10)
  assert(l.power+l.vitality+l.fortune==l.points)
 end
 assert(long_term.legacy.points==30)
 local short_run={legacy=legacy.defaults()}
 for i=1,20 do assert(legacy.complete(short_run,{seconds=1199,bosses=2})==0) end
-assert(short_run.legacy.points==0)
+assert(short_run.legacy.points==0 and short_run.legacy.runs==20)
+assert(legacy.normalize(long_term.legacy).runs==50)
 
 -- Boss silhouettes have distinct data-driven shapes and deterministic animation poses.
 local ids={"regrowth","inferno","frost","storm"}
