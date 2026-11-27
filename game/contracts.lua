@@ -9,38 +9,86 @@ local pool={
  {id="mutant",name="Эволюционный отбор",goal={elites=12},reward={cinder=4,storm=3,xp=200}}
 }
 function M.generate(seed,count)
- local state=(math.floor(seed or 1)*48271)%2147483647;if state<=0 then state=1 end
+ seed=tonumber(seed) or 1;if seed~=seed then seed=1 end
+ local state=(math.floor(seed)*48271)%2147483647;if state<=0 then state=1 end
  local out={claimed={},progress={}}
  local used={}
- for i=1,math.min(count or 3,#pool) do
+ for i=1,math.max(0,math.min(#pool,math.floor(tonumber(count) or 3))) do
   state=state*16807%2147483647
   local index=math.floor(state/2147483647*#pool)+1
   while used[index] do index=index%#pool+1 end
   used[index]=true
   local p=pool[index]
-  out[i]={id=p.id,name=p.name,goal=p.goal,reward=p.reward}
+  local goal,reward={},{};for k,v in pairs(p.goal) do goal[k]=v end;for k,v in pairs(p.reward) do reward[k]=v end
+  out[i]={id=p.id,name=p.name,goal=goal,reward=reward}
   out.progress[p.id]=0
  end
  return out
 end
+local function finite_nonnegative(value)
+ local n=tonumber(value)
+ return n and n==n and n>=0 and n or 0
+end
+function M.normalize(state)
+ local out={claimed={},progress={}}
+ if type(state)~="table" then return out end
+ if type(state.claimed)=="table" then
+  for id,value in pairs(state.claimed) do if type(id)=="string" and value==true then out.claimed[id]=true end end
+ end
+ if type(state.progress)=="table" then
+  for id,value in pairs(state.progress) do
+   if type(id)=="string" then
+    if type(value)=="table" then
+     local nested={};for key,n in pairs(value) do nested[key]=math.min(1000000,finite_nonnegative(n)) end
+     out.progress[id]=nested
+    else out.progress[id]=math.min(1000000,finite_nonnegative(value)) end
+   end
+  end
+ end
+ for i,c in ipairs(state) do
+  if i<=#pool and type(c)=="table" and type(c.id)=="string" then
+   local template
+   for _,p in ipairs(pool) do if p.id==c.id then template=p end end
+   if template then
+    local goal,reward={},{}
+    for k,v in pairs(template.goal) do goal[k]=v end
+    for k,v in pairs(template.reward) do reward[k]=v end
+    out[#out+1]={id=template.id,name=template.name,goal=goal,reward=reward}
+   end
+  end
+ end
+ return out
+end
 function M.record(state,kind,amount)
- if not state then return end
+ if type(state)~="table" or type(kind)~="string" then return end
+ local n=finite_nonnegative(amount)
  for _,c in ipairs(state) do
-  local need=c.goal[kind]
-  if need then state.progress[c.id]=math.min(need,(state.progress[c.id] or 0)+math.max(0,amount or 0)) end
+  local need=c.goal and c.goal[kind]
+  if need then
+   local current=state.progress[c.id] or 0
+   if type(current)=="table" then current[kind]=math.min(need,(current[kind] or 0)+n)
+   else state.progress[c.id]=math.min(need,current+n) end
+  end
  end
 end
 function M.ready(state,c)
- if not state or not c then return false end
- local target=0
- for _,need in pairs(c.goal) do target=need end
- return (state.progress[c.id] or 0)>=target
+ if type(state)~="table" or type(c)~="table" or type(c.goal)~="table" then return false end
+ local progress=state.progress and state.progress[c.id]
+ for key,need in pairs(c.goal) do
+  local value=type(progress)=="table" and progress[key] or progress
+  if finite_nonnegative(value)<need then return false end
+ end
+ return true
 end
 function M.claim(state,id)
- if not state or state.claimed[id] then return nil,"claimed" end
+ if type(state)~="table" then return nil,"unknown_contract" end
+ state.claimed=type(state.claimed)=="table" and state.claimed or {}
+ if state.claimed[id] then return nil,"claimed" end
  for _,c in ipairs(state) do if c.id==id then
   if not M.ready(state,c) then return nil,"not_ready" end
-  state.claimed[id]=true;return c.reward
+  state.claimed[id]=true
+  local reward={};for k,v in pairs(c.reward or {}) do reward[k]=v end
+  return reward
  end end
  return nil,"unknown_contract"
 end
