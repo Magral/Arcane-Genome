@@ -42,7 +42,7 @@ local function place_point(room,random,kind,occupied)
  end
  return nil
 end
-local function layout(seed,template,no_secret,biome)
+local function layout(seed,template,no_secret,biome,npc_id)
  local random=rng(seed);local room={width=W,height=H,cx=math.floor(W/2)+1,cy=math.floor(H/2)+1,grid={},obstacles={},doors={},points={},secret=nil,seed=seed}
  for y=1,H do room.grid[y]={};for x=1,W do room.grid[y][x]=(x==1 or y==1 or x==W or y==H) and 1 or 0 end end
  -- Central corridors and a guaranteed clear spawn-to-exit spine.
@@ -81,6 +81,8 @@ local function layout(seed,template,no_secret,biome)
  end end end
  local occupied={[room.cx..":"..room.cy]=true}
  room.points[#room.points+1]={id="exit",kind="exit",x=0,y=-(H-3)*TILE/2,claimed=false}
+ local npc=place_point(room,random,"npc",occupied)
+ if npc then npc.npc_id=npc_id or "archivist";room.points[#room.points+1]=npc end
  local chest=place_point(room,random,"chest",occupied);if chest then room.points[#room.points+1]=chest end
  local event=place_point(room,random,"event",occupied);if event then room.points[#room.points+1]=event end
  if not no_secret and random()<0.28 then
@@ -104,7 +106,8 @@ end
 local function make_entry(template,index,seed,random)
  local biome=biomes[math.floor(random()*#biomes)+1]
  local room_seed=math.floor(random()*2147483646)+1
- local room=layout(room_seed,template,false,biome)
+ local npc_id=index%2==0 and "scout" or "archivist"
+ local room=layout(room_seed,template,false,biome,npc_id)
  local branches={}
  local first=math.floor(random()*#templates)+1
  local second=math.floor(random()*(#templates-1))+1
