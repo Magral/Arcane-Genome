@@ -475,6 +475,7 @@ local function update_boss_visual(self,enemy)
 end
 local function spawn_boss(self)
     local enemy=boss_system.spawn(self.seed+self.kills*313,self.progress.level,self.biome)
+    if self.route_room and self.route_room.rare then enemy.name="Страж первородного генома";enemy.guaranteed_legendary=true end
     enemy.base_hp=enemy.max_hp
     enemy.base_speed=enemy.speed
     enemy.x,enemy.y=dungeon.nearest_walkable(self.route_room,self.world.x+math.random(-170,170),self.world.y+math.random(180,260))
@@ -556,6 +557,7 @@ local function award_enemy(self,enemy)
                 evolution.add_item(self.evolution,guaranteed)
                 self.last_evolution="РЕДКАЯ КОМНАТА: гарантированная легендарная реликвия — "..guaranteed.name
                 refresh_gene_health(self)
+                persist_profile(self)
             end
         end
         self.meta.boss_kills=(self.meta.boss_kills or 0)+1
