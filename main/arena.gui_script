@@ -106,8 +106,10 @@ local function make_enemies(self)
         local kind=({"wisp","stalker","elite","wisp"})[i]
         local enemy=combat.spawn(x,y,kind=="elite" and 18 or 9,kind=="stalker" and 43 or kind=="elite" and 19 or 25,kind)
         local tint=kind=="stalker" and c(0.9,0.3,0.28) or kind=="elite" and c(0.95,0.65,0.2) or c(0.42,0.18,0.62)
-        enemy.node=circle(self.center+v(x,y),kind=="elite" and 20 or 15,tint)
-        enemy.core=box(self.center+v(x,y+3),kind=="elite" and v(17,20) or v(12,15),c(0.78,0.78,0.95),kind=="stalker" and 0 or 45)
+        enemy.node=gui.new_box_node(self.center+v(x,y),kind=="elite" and v(58,58) or v(46,46))
+        gui.set_texture(enemy.node,"enemies")
+        gui.play_flipbook(enemy.node,hash(kind))
+        gui.set_color(enemy.node,tint)
         enemy.hp_bg=box(self.center+v(x,y+24),v(30,4),c(0.12,0.08,0.18))
         enemy.hp_bar=box(self.center+v(x,y+24),v(28,2),c(0.35,0.9,0.62))
         self.enemies[#self.enemies+1]=enemy
@@ -236,12 +238,11 @@ function update(self,dt)
             if enemy.effects and enemy.effects.burn then gui.set_color(enemy.node,c(1,0.32,0.08)) elseif enemy.effects and enemy.effects.freeze then gui.set_color(enemy.node,c(0.25,0.8,1)) elseif enemy.effects and enemy.effects.chain then gui.set_color(enemy.node,c(0.8,0.65,1)) end
             enemy.screen_pos=self.center+v(enemy.x-self.world.x*0.5,enemy.y-self.world.y*0.25)
             gui.set_position(enemy.node,enemy.screen_pos)
-            gui.set_position(enemy.core,enemy.screen_pos+v(0,3))
             gui.set_position(enemy.hp_bg,enemy.screen_pos+v(0,24))
             gui.set_position(enemy.hp_bar,enemy.screen_pos+v(-15+(enemy.hp/enemy.max_hp)*15,24))
             gui.set_size(enemy.hp_bar,v(30*(enemy.hp/enemy.max_hp),2))
             if hit>0 and self.player_hit_cooldown<=0 then
-                self.player_hp=math.max(0,self.player_hp-7)
+                self.player_hp=math.max(0,self.player_hp-7*hit)
                 self.player_hit_cooldown=0.45
                 gui.set_color(self.aura,c(1,0.18,0.2,0.45))
                 spawn_particle(self,self.center.x,self.center.y,c(1,0.2,0.25),90)
