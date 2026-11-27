@@ -316,6 +316,39 @@ local function grant_room_reward(self,kind)
     persist_profile(self)
     if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
 end
+local function open_quest_npc(self,npc_id)
+    self.quest_npc=npc_id
+    local offer,err=quest_system.offer(self.quests,npc_id)
+    self.service_open="quest"
+    gui.set_enabled(self.service_panel,true);gui.set_enabled(self.service_title,true);gui.set_enabled(self.service_actions,true)
+    if not offer then
+        gui.set_text(self.service_title,err=="completed" and "ЦЕПОЧКА ЗАДАНИЙ ЗАВЕРШЕНА" or "СНАЧАЛА ЗАВЕРШИ АКТИВНУЮ ЦЕПОЧКУ")
+        gui.set_text(self.service_actions,"[ ЗАКРЫТЬ ]")
+    elseif offer.branches then
+        local a,b=offer.branches[1],offer.branches[2]
+        gui.set_text(self.service_title,offer.name.."\nВыбери направление исследования")
+        gui.set_text(self.service_actions,"[1] "..a.name.."    [2] "..b.name.."    [ЗАКРЫТЬ]")
+    else
+        local q=offer
+        local ready=quest_system.ready(self.quests)
+        local progress=self.quests.progress or {}
+        local goal="";for key,n in pairs(q.goal) do goal=key.." "..tostring(progress[key] or 0).."/"..tostring(n) end
+        gui.set_text(self.service_title,q.name.."\n"..goal.."\n"..(ready and "Цель выполнена — награда доступна" or "Продолжай исследование"))
+        gui.set_text(self.service_actions,"[1] "..(ready and "ЗАБРАТЬ НАГРАДУ" or "ОБНОВИТЬ СТАТУС").."    [ЗАКРЫТЬ]")
+    end
+end
+local function open_contracts(self)
+    self.service_open="contracts"
+    gui.set_enabled(self.service_panel,true);gui.set_enabled(self.service_title,true);gui.set_enabled(self.service_actions,true)
+    local lines={}
+    for i,contract in ipairs(self.contracts or {}) do
+        local goal=0;for _,n in pairs(contract.goal) do goal=n end
+        local value=self.contracts.progress[contract.id] or 0
+        lines[#lines+1]=tostring(i)..". "..contract.name.."  "..value.."/"..goal..(self.contracts.claimed[contract.id] and " ✓" or "")
+    end
+    gui.set_text(self.service_title,"КОНТРАКТЫ ЗАБЕГА\n"..table.concat(lines,"\n"))
+    gui.set_text(self.service_actions,"[1] ЗАБРАТЬ ГОТОВЫЙ    [2] ЗАКРЫТЬ")
+end
 local function update_room_interactions(self)
     if not self.secret_room_active then
         if dungeon.reveal_secret(self.route_room,self.world.x,self.world.y,96) then
@@ -450,7 +483,7 @@ local function award_enemy(self,enemy)
     local relic_stats=evolution.item_stats(self.evolution)
     local room_stats=dungeon.room_stats(self.route_room)
     local long_run=dungeon.long_run_scale(self.kills,self.progress.level)
-    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or enemy.kind=="boss" and 900 or 0),enemy.kind,(self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2+relic_stats.fortune+biome_system.reward_bonus(self.biome)+mutations.reward_bonus(enemy))*room_stats.reward*long_run.reward*(self.difficulty_scale and self.difficulty_scale.reward or 1))\n    contract_system.record(self.contracts,"kills",1)\n    quest_system.record(self.quests,"kills",1)\n    if enemy.kind=="elite" then contract_system.record(self.contracts,"elites",1) end\n    if enemy.kind=="boss" then contract_system.record(self.contracts,"bosses",1);quest_system.record(self.quests,"bosses",1) end
+    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or enemy.kind=="boss" and 900 or 0),enemy.kind,(self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2+relic_stats.fortune+biome_system.reward_bonus(self.biome)+mutations.reward_bonus(enemy))*room_stats.reward*long_run.reward*(self.difficulty_scale and self.difficulty_scale.reward or 1))\n    contract_system.record(self.contracts,"kills",1)\n    quest_system.record(self.quests,"kills",1)\n    if enemy.kind=="elite" then contract_system.record(self.contracts,"elites",1) end\n    if enemy.kind=="boss" then contract_system.record(self.contracts,"bosses",1);quest_system.record(self.quests,"bosses",1);self.run_bosses=(self.run_bosses or 0)+1 end
     if progression.add_xp(self.progress,drop.xp) then
         for ci,choice in ipairs(progression.roll_choices(self.progress)) do
             gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\n"..choice.description)
@@ -617,7 +650,7 @@ function init(self)
     self.equipment_hp_bonus=evolution.gene_stats(self.evolution).hp*evolution.item_stats(self.evolution).genesis+evolution.item_stats(self.evolution).hp
     self.player_max_hp=100+(self.meta.research.vitality or 0)*5+self.equipment_hp_bonus
     self.player_hp=self.player_max_hp
-    self.meta.total_runs=self.meta.total_runs+1
+    self.meta.total_runs=self.meta.total_runs+1\n    if not self.contracts or not self.contracts[1] then self.contracts=contract_system.generate(self.seed,3) end
     self.pending_kills=0
     self.kills=0
     self.element_stats={}
@@ -827,7 +860,7 @@ function update(self,dt)
     gui.set_text(self.material_label,"C "..mats.cinder.."  F "..mats.frost.."  S "..mats.storm.."  P "..mats.prism)
     if self.last_drop then gui.set_text(self.status_label,"+"..self.last_drop.xp.." XP  "..(self.last_drop.item and self.last_drop.item.name or "геноматериалы")) end\n    if self.contracts and self.contracts[1] then gui.set_text(self.contract_button,"[ КОНТРАКТЫ "..tostring(self.contracts.progress[self.contracts[1].id] or 0).."/"..tostring((function() for _,n in pairs(self.contracts[1].goal) do return n end end)()).." ]") end
     if self.player_hp<=0 and not self.run_saved then
-        save_profile.record_run(self.profile,self.run_elapsed,self.route_index)
+        save_profile.record_run(self.profile,self.run_elapsed,self.route_index,{bosses=self.run_bosses or 0})
         gui.set_text(self.title,"DEFEATED  /  TAP TO RESTART")
         persist_profile(self)
         self.run_saved=true
@@ -1012,7 +1045,7 @@ function on_input(self,action_id,action)
             end
             return true
         end
-        if action.x>self.w-125 and action.y>self.h-100 then
+        if action.y>self.h-62 and action.x>115 and action.x<290 then\n            local unlocked=run_modes.list(self.meta);local index=1\n            for i,id in ipairs(unlocked) do if id==self.run_difficulty then index=i end end\n            self.run_difficulty=unlocked[index%#unlocked+1];self.profile.meta.selected_difficulty=self.run_difficulty\n            self.route.endless=self.run_difficulty=="endless";self.difficulty_scale=run_modes.scale(self.run_difficulty,self.route_index-1)\n            gui.set_text(self.difficulty_label,"СЛОЖНОСТЬ: "..run_modes.get(self.run_difficulty).name);persist_profile(self);return true\n        end\n        if action.y>self.h-90 and action.x<125 then open_quest_npc(self,"archivist");return true end\n        if action.y>self.h-90 and action.x>=125 and action.x<245 then open_contracts(self);return true end\n        if action.x>self.w-125 and action.y>self.h-100 then
             set_lab_visible(self,true)
             refresh_lab(self)
             return true
