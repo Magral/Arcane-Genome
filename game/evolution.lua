@@ -225,10 +225,10 @@ function M.item_stats(state)
 end
 function M.drop_materials(seed,kind)
  local random=rng(seed);local out={cinder=0,frost=0,storm=0,prism=0}
- local count=kind=="elite" and 2 or 1
+ local count=kind=="boss" and 4 or kind=="elite" and 2 or 1
  local element=({"cinder","frost","storm"})[math.floor(random()*3)+1]
  out[element]=count
- if kind=="elite" and random()<0.2 then out.prism=1 end
+ if kind=="boss" and random()<0.65 then out.prism=1 elseif kind=="elite" and random()<0.2 then out.prism=1 end
  return out
 end
 return M
