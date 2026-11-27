@@ -359,6 +359,12 @@ local function enter_route_room(self,choice)
     for _,enemy in ipairs(self.enemies) do
         if enemy.kind~="boss" and enemy.alive then
             local ratio=enemy.max_hp>0 and enemy.hp/enemy.max_hp or 1
+            if enemy.kind=="elite" then
+                local id,mutation=mutations.roll_elite(self.seed+index*7919+self.kills*313,index)
+                enemy.mutation_id=id
+                enemy.mutation_color=mutation.color
+                gui.set_color(enemy.node,c(mutation.color[1],mutation.color[2],mutation.color[3]))
+            end
             apply_enemy_modifiers(self,enemy,self.biome)
             enemy.hp=math.max(1,enemy.max_hp*ratio)
             enemy.x,enemy.y=dungeon.nearest_walkable(self.route_room,math.random(-230,230),math.random(-170,170))
