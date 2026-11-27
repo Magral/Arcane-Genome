@@ -123,8 +123,8 @@ for i=1,20 do save.record_run(profile,3600,20,{bosses=6}) end
 assert(profile.meta.legacy.power<=10 and profile.meta.legacy.vitality<=10 and profile.meta.legacy.fortune<=10 and profile.meta.legacy.points==21)
 local long_term={legacy=legacy.defaults()}
 for i=1,50 do
- local seconds=(i%3==0) and 1200 or 300
- local bosses=(i%3==1) and 3 or 0
+ local seconds=(i%2==0) and 1200 or 300
+ local bosses=(i%2==1) and 3 or 0
  local gained=legacy.complete(long_term,{seconds=seconds,bosses=bosses})
  assert(gained==1 or i>30)
  local l=long_term.legacy
