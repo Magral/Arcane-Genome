@@ -69,3 +69,19 @@ for kills=0,10000,25 do
 end
 local last,advanced=dungeon.advance(a,8,1);assert(not advanced and last==8)
 print("OK: 2400 deterministic physical rooms, connected floor plans, collisions, interactive branches, secret chambers, chests, events and long-run scaling")
+
+local count=0
+for seed=1,300 do
+ local room=dungeon.generate(seed,8)[1]
+ if room.layout.hazard then
+  count=count+1
+  local t=(0.9-room.layout.hazard.phase)%3
+  local h=dungeon.hazard_state(room,t)
+  assert(h.active and dungeon.hazard_hit(room,t,h.x,h.y)==5)
+  assert(dungeon.hazard_hit(room,t,h.x+100,h.y)==0)
+  local w=dungeon.hazard_state(room,(0.2-room.layout.hazard.phase)%3)
+  assert(w.warning and not w.active)
+ end
+end
+assert(count>250)
+print("OK: 300 seeded hazard timing and damage scenarios")
