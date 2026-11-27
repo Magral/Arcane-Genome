@@ -284,6 +284,13 @@ local function grant_room_reward(self,kind)
         mats.prism=2;mats.cinder=1;mats.frost=1;mats.storm=1
         self.last_evolution="Секретная камера: редкая генетическая призма"
     elseif room.event_id=="merchant" then
+        self.service_open="merchant"
+        self.last_evolution="ТОРГОВЕЦ: выбери обмен"
+        gui.set_enabled(self.service_panel,true)
+        gui.set_enabled(self.service_title,true)
+        gui.set_enabled(self.service_actions,true)
+        gui.set_text(self.service_title,"ТОРГОВЕЦ\n6 пепла → 1 призма | 4 льда → 1 призма")
+        return
         local inventory=self.evolution.materials
         if (inventory.cinder or 0)>=6 then
             inventory.cinder=inventory.cinder-6;mats.prism=1
@@ -292,6 +299,13 @@ local function grant_room_reward(self,kind)
             mats.cinder=2;self.last_evolution="Торговец: подарок путнику"
         end
     elseif room.event_id=="altar" then
+        self.service_open="altar"
+        self.last_evolution="ГЕНЕТИЧЕСКИЙ АЛТАРЬ: выбери благословение"
+        gui.set_enabled(self.service_panel,true)
+        gui.set_enabled(self.service_title,true)
+        gui.set_enabled(self.service_actions,true)
+        gui.set_text(self.service_title,"ГЕНЕТИЧЕСКИЙ АЛТАРЬ\n4 грозы → исцеление + призма | 6 пепла → +20 max HP")
+        return
         local inventory=self.evolution.materials
         if (inventory.storm or 0)>=4 then
             inventory.storm=inventory.storm-4
@@ -366,6 +380,7 @@ local function enter_route_room(self,choice)
     self.route_index=index
     self.route_room=dungeon.current(self.route,index)
     self.active_room=self.route_room
+    if self.route_room.rare then self.rare_boss_pending=true end
     self.secret_room_active=false
     self.biome=self.route_room.biome
     self.meta.biomes_seen[self.biome]=true
@@ -469,6 +484,14 @@ local function award_enemy(self,enemy)
         if math.sqrt(dx*dx+dy*dy)<95 then self.player_hp=math.max(0,self.player_hp-5) end
     end
     if enemy.kind=="boss" then
+        if enemy.guaranteed_legendary then
+            local guaranteed=evolution.roll_legendary_item(self.seed+self.route_index*104729+self.kills)
+            if guaranteed then
+                evolution.add_item(self.evolution,guaranteed)
+                self.last_evolution="РЕДКАЯ КОМНАТА: гарантированная легендарная реликвия — "..guaranteed.name
+                refresh_gene_health(self)
+            end
+        end
         self.meta.boss_kills=(self.meta.boss_kills or 0)+1
         self.boss_alive=false
         self.next_boss_kill=self.kills+24
@@ -634,6 +657,14 @@ function init(self)
     self.element_label=gui.new_text_node(v(18,24),"FIRE  •  FROST  •  STORM")
     self.biome_label=gui.new_text_node(v(w*0.5,h-48),self.biome_data.name.."  /  "..self.biome_data.subtitle)
     self.route_label=gui.new_text_node(v(w*0.5,h-70),"КОМНАТА 1/8: "..self.route_room.name)
+    self.service_panel=gui.new_box_node(v(w*0.5,h*0.5),v(w*0.86,h*0.34))
+    gui.set_color(self.service_panel,c(0.035,0.045,0.09,0.98))
+    self.service_title=gui.new_text_node(v(w*0.5,h*0.55),"")
+    self.service_actions=gui.new_text_node(v(w*0.5,h*0.40),"[ ВЫБОР 1 ]       [ ВЫБОР 2 ]       [ ЗАКРЫТЬ ]")
+    gui.set_color(self.service_title,c(0.85,0.94,1))
+    gui.set_color(self.service_actions,c(1,0.78,0.36))
+    gui.set_enabled(self.service_panel,false);gui.set_enabled(self.service_title,false);gui.set_enabled(self.service_actions,false)
+    self.service_open=nil
     self.route_choice_labels={gui.new_text_node(v(w*0.27,h*0.38),""),gui.new_text_node(v(w*0.73,h*0.38),"")}
     for _,node in ipairs(self.route_choice_labels) do gui.set_color(node,c(1,0.82,0.38));gui.set_enabled(node,false) end
     gui.set_color(self.biome_label,c(self.biome_data.accent[1],self.biome_data.accent[2],self.biome_data.accent[3]))
@@ -899,7 +930,10 @@ function update(self,dt)
         self.next_biome_kill=self.next_biome_kill+20
         shift_biome(self)
     end
-    if self.kills>=self.next_boss_kill and not self.boss_alive then spawn_boss(self) end
+    if (self.rare_boss_pending or self.kills>=self.next_boss_kill) and not self.boss_alive then
+        spawn_boss(self)
+        if self.rare_boss_pending then self.rare_boss_pending=false end
+    end
     for i=#self.particles,1,-1 do
         local p=self.particles[i]
         p.life=p.life-dt
@@ -909,6 +943,33 @@ function update(self,dt)
 end
 function on_input(self,action_id,action)
     if action_id==hash("touch") and action.pressed then
+        if self.service_open then
+            local materials=self.evolution.materials
+            local choice=action.x<self.w/3 and 1 or action.x<self.w*2/3 and 2 or 3
+            if choice==3 then
+                self.service_open=nil
+                gui.set_enabled(self.service_panel,false);gui.set_enabled(self.service_title,false);gui.set_enabled(self.service_actions,false)
+            elseif self.service_open=="merchant" then
+                if choice==1 and (materials.cinder or 0)>=6 then
+                    materials.cinder=materials.cinder-6;evolution.add_materials(self.evolution,{prism=1})
+                    self.last_evolution="Торговец: приобретена генетическая призма"
+                elseif choice==2 and (materials.frost or 0)>=4 then
+                    materials.frost=materials.frost-4;evolution.add_materials(self.evolution,{prism=1})
+                    self.last_evolution="Торговец: обменяно 4 льда на призму"
+                else self.last_evolution="Недостаточно материалов" end
+            elseif self.service_open=="altar" then
+                if choice==1 and (materials.storm or 0)>=4 then
+                    materials.storm=materials.storm-4;self.player_hp=math.min(self.player_max_hp,self.player_hp+math.floor(self.player_max_hp*0.4))
+                    evolution.add_materials(self.evolution,{prism=1});self.last_evolution="Алтарь: здоровье восстановлено, получена призма"
+                elseif choice==2 and (materials.cinder or 0)>=6 then
+                    materials.cinder=materials.cinder-6;self.player_max_hp=self.player_max_hp+20;self.player_hp=self.player_hp+20
+                    self.last_evolution="Алтарь: постоянное усиление здоровья на этот забег"
+                else self.last_evolution="Недостаточно материалов" end
+            end
+            persist_profile(self)
+            gui.set_text(self.status_label,self.last_evolution)
+            return true
+        end
         if self.route_choice_open then
             if action.y>self.h*0.28 and action.y<self.h*0.5 then
                 enter_route_room(self,action.x<self.w*0.5 and 1 or 2)
