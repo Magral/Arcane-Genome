@@ -32,19 +32,14 @@ function M.record(state,kind,amount)
 end
 function M.ready(state,c)
  if not state or not c then return false end
- for key,need in pairs(c.goal) do
-  local value=key=="minutes" and (state.progress[c.id] or 0) or (state.progress[c.id..":"..key] or state.progress[c.id] or 0)
-  if value<need then return false end
- end
- return false
+ local target=0
+ for _,need in pairs(c.goal) do target=need end
+ return (state.progress[c.id] or 0)>=target
 end
 function M.claim(state,id)
  if not state or state.claimed[id] then return nil,"claimed" end
  for _,c in ipairs(state) do if c.id==id then
-  local amount=state.progress[id] or 0
-  local target
-  for _,v in pairs(c.goal) do target=v end
-  if amount<target then return nil,"not_ready" end
+  if not M.ready(state,c) then return nil,"not_ready" end
   state.claimed[id]=true;return c.reward
  end end
  return nil,"unknown_contract"
