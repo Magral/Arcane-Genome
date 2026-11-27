@@ -600,7 +600,8 @@ local function award_enemy(self,enemy)
     gui.set_enabled(enemy.hp_bar,false)
     if enemy.label then gui.set_enabled(enemy.label,false) end
     for _,part in ipairs(enemy.visual_pixels or {}) do gui.set_enabled(part.node,false) end
-    for _,part in ipairs(enemy.visual_orbits or {}) do gui.set_enabled(part.node,false) end\n    if enemy.visual_aura then gui.set_enabled(enemy.visual_aura,false) end\n    if enemy.visual_aura then gui.set_enabled(enemy.visual_aura,false) end
+    for _,part in ipairs(enemy.visual_orbits or {}) do gui.set_enabled(part.node,false) end
+    if enemy.visual_aura then gui.set_enabled(enemy.visual_aura,false) end
     spawn_particle(self,enemy.screen_pos.x,enemy.screen_pos.y,c(1,0.8,0.35),220)
 end
 local function set_lab_visible(self,visible)
