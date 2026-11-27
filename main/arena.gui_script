@@ -189,13 +189,16 @@ local function refresh_lab(self)
         local generation=entry.generation==0 and "G0" or ("G"..entry.generation)
         local mark=count>0 and (" x"..count) or " -"
         local selected=self.lab_parent==entry.id and " >" or ""
-        gui.set_text(entry.node,generation.." "..(info and info.name or entry.id)..mark..selected.."\\n"..entry.parents[1].." + "..entry.parents[2])
+        gui.set_text(entry.node,generation.." "..(info and info.name or entry.id)..mark..selected.."\n"..entry.parents[1].." + "..entry.parents[2])
         gui.set_color(entry.node,count>0 and c(0.55,0.95,0.82) or c(0.45,0.48,0.6))
     end
     local selected=self.lab_selected_gene and laboratory.gene_card(self.lab_selected_gene,self.evolution.genes[self.lab_selected_gene] or 0)
     if selected then
         local st=selected.stats
-        gui.set_text(self.lab_card,selected.name.." ["..selected.element.."]  "..selected.description.."\nУрон +"..math.floor(st.damage*100).."%  Скорость +"..math.floor(st.rate*100).."%  HP +"..st.hp.."  Огонь +"..math.floor(st.fire*100).."%  Лёд +"..math.floor(st.ice*100).."%  Молния +"..math.floor(st.lightning*100).."%")
+        local partners=laboratory.compatible_partners(self.evolution,selected.id)
+        local partner_names={}
+        for _,partner in ipairs(partners) do partner_names[#partner_names+1]=partner.id.." -> "..partner.result end
+        gui.set_text(self.lab_card,selected.name.." ["..selected.element.."]  "..selected.description.."\nУрон +"..math.floor(st.damage*100).."%  Скорость +"..math.floor(st.rate*100).."%  HP +"..st.hp.."  Огонь +"..math.floor(st.fire*100).."%  Лёд +"..math.floor(st.ice*100).."%  Молния +"..math.floor(st.lightning*100).."%\nСовместимые родители: "..(#partner_names>0 and table.concat(partner_names,", ") or "нет доступных"))
     else
         gui.set_text(self.lab_card,"Выбери ген в дереве. Первый выбранный ген станет родителем.")
     end
@@ -211,7 +214,7 @@ local function refresh_lab(self)
         local preview,reason=laboratory.relic_preview(self.evolution,self.selected_relic)
         local cost=laboratory.relic_upgrade_cost(self.evolution,self.selected_relic)
         if preview then
-            gui.set_text(self.lab_relic,relic.name.."  "..string.upper(relic.rarity or "rare").."  LV "..(relic.level or 1).."/5\nУрон "..string.format("%.2f",preview.before.damage).." -> "..string.format("%.2f",preview.after.damage).."  Скорость "..string.format("%.2f",preview.before.rate).." -> "..string.format("%.2f",preview.after.rate).."  HP "..math.floor(preview.before.hp).." -> "..math.floor(preview.after.hp).."\nЦена: C "..cost.cinder.." F "..cost.frost.." S "..cost.storm.." P "..cost.prism)
+            gui.set_text(self.lab_relic,relic.name.."  "..string.upper(relic.rarity or "rare").."  LV "..(relic.level or 1).."/5\nУрон "..string.format("%.2f",preview.before.damage).." -> "..string.format("%.2f",preview.after.damage).."  Скорость "..string.format("%.2f",preview.before.rate).." -> "..string.format("%.2f",preview.after.rate).."  HP "..math.floor(preview.before.hp).." -> "..math.floor(preview.after.hp).."\nОгонь "..string.format("%.2f",preview.before.fire).." -> "..string.format("%.2f",preview.after.fire).."  Лёд "..string.format("%.2f",preview.before.ice).." -> "..string.format("%.2f",preview.after.ice).."  Молния "..string.format("%.2f",preview.before.lightning).." -> "..string.format("%.2f",preview.after.lightning).."\nЦена: C "..cost.cinder.." F "..cost.frost.." S "..cost.storm.." P "..cost.prism)
         else
             gui.set_text(self.lab_relic,relic.name.."  LV "..(relic.level or 1).."/5  "..tostring(reason or "MAX"))
         end
@@ -219,7 +222,7 @@ local function refresh_lab(self)
         gui.set_text(self.lab_relic,"Реликвии не найдены")
     end
     local research=self.meta.research
-    gui.set_text(self.lab_research,"ОЧКИ "..self.meta.lab_points.."  |  СИЛА "..research.power.."/5  ЖИВУЧЕСТЬ "..research.vitality.."/5  УДАЧА "..research.fortune.."/5\nСила: +4% урона/ур.  Живучесть: +5 HP/ур.  Удача: +0.2 к добыче/ур.")
+    gui.set_text(self.lab_research,"ОЧКИ "..self.meta.lab_points.."  |  СИЛА "..research.power.."/5 ("..tostring(laboratory.research_cost(self.profile,"power") or "MAX")..")  HP "..research.vitality.."/5 ("..tostring(laboratory.research_cost(self.profile,"vitality") or "MAX")..")  УДАЧА "..research.fortune.."/5 ("..tostring(laboratory.research_cost(self.profile,"fortune") or "MAX")..")\nСила: +4% урона/ур.  Живучесть: +5 HP/ур.  Удача: +0.2 к добыче/ур.")
 end
 local function refresh_gene_health(self)
     local hp=evolution.gene_stats(self.evolution).hp
