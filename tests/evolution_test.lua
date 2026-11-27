@@ -88,6 +88,15 @@ assert(material_counts.cinder>15000 and material_counts.frost>15000 and material
 assert(material_counts.prism>4500 and material_counts.prism<7500,"Elite prism chance should be near 20%")
 local boss_materials=evolution.drop_materials(12345,"boss")
 assert(boss_materials.cinder+boss_materials.frost+boss_materials.storm==4,"Boss must award four elemental materials")
+local boss_items={rare=0,epic=0,legendary=0,none=0}
+for seed=1,10000 do
+ local drop=loot.drop(seed,"boss",0)
+ assert(drop.xp==24 and drop.materials.cinder+drop.materials.frost+drop.materials.storm==4,"Boss reward must include XP and guaranteed materials")
+ if drop.item then boss_items[drop.item.rarity]=boss_items[drop.item.rarity]+1 else boss_items.none=boss_items.none+1 end
+end
+assert(boss_items.legendary>1200 and boss_items.legendary<1800,"Boss legendary chance must stay near 15%")
+assert(boss_items.epic>2600 and boss_items.epic<3400 and boss_items.rare>2600 and boss_items.rare<3400)
+assert(boss_items.none>2000 and boss_items.none<3000)
 local boss_prisms=0
 for seed=1,10000 do if evolution.drop_materials(seed,"boss").prism>0 then boss_prisms=boss_prisms+1 end end
 assert(boss_prisms>5800 and boss_prisms<7200,"Boss prism chance must remain near 65%")
