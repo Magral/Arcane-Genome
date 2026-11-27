@@ -393,8 +393,18 @@ local function update_room_interactions(self)
     for _,kind in ipairs({"chest","event"}) do
         if dungeon.claim_point(self.active_room or self.route_room,kind,self.world.x,self.world.y,34) then grant_room_reward(self,kind) end
     end
-    local npc=dungeon.claim_point(self.active_room or self.route_room,"npc",self.world.x,self.world.y,38)
-    if npc then open_quest_npc(self,npc.npc_id or "archivist") end
+    local near_npc=false
+    for _,point in ipairs(dungeon.point_positions(self.active_room or self.route_room)) do
+        if point.kind=="npc" then
+            local dx,dy=self.world.x-point.x,self.world.y-point.y
+            if dx*dx+dy*dy<=38*38 then
+                near_npc=true
+                if not self.npc_near then open_quest_npc(self,point.npc_id or "archivist") end
+                break
+            end
+        end
+    end
+    self.npc_near=near_npc
     update_room_geometry(self)
 end
 local function enter_route_room(self,choice)
@@ -1161,7 +1171,7 @@ function on_input(self,action_id,action)
             self.route.endless=self.run_difficulty=="endless";self.difficulty_scale=run_modes.scale(self.run_difficulty,self.route_index-1)
             gui.set_text(self.difficulty_label,"СЛОЖНОСТЬ: "..run_modes.get(self.run_difficulty).name);persist_profile(self);return true
         end
-        if action.y>self.h-90 and action.x<125 then open_quest_npc(self,"archivist");return true end
+        if action.y>self.h-90 and action.x<125 then open_quest_npc(self,self.quests.active or "archivist");return true end
         if action.y>self.h-90 and action.x>=125 and action.x<245 then open_contracts(self);return true end
         if action.x>self.w-125 and action.y>self.h-100 then
             set_lab_visible(self,true)
