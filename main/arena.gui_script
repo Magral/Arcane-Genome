@@ -18,7 +18,7 @@ local run_modes = require "game.run_mode"
 local legacy_system = require "game.legacy"
 local persist_profile
 local MOVE_SPEED = 230
-local MAX_PARTICLES = 72
+local MAX_PARTICLES = 48
 local TILE = 74
 local function v(x, y) return vmath.vector3(x, y, 0) end
 local function c(r, g, b, a) return vmath.vector4(r, g, b, a or 1) end
@@ -95,7 +95,7 @@ local function spawn_projectile(self, target)
         speed=self.element_stats[self.element].speed, damage=self.element_stats[self.element].damage*self.progress.damage*(1+(self.meta.research.power or 0)*0.04)*item_stats.damage*(1+(gene_stats.damage-1)*item_stats.genesis)*(item_stats[spell_element] or 1)*(1+((gene_stats[spell_element] or 1)-1)*item_stats.genesis)*(branch and branch.damage or 1)*synergy_damage*synergy_element,
         life=1.7, target=target, element=self.element, chain_jumps=2+item_stats.chain+synergy_jumps+(branch and (branch.jumps or 0) or 0), branch=branch, hit_radius=22*(branch and (branch.radius or 1) or 1), synergy_slow=synergy_slow
     }
-    for i=1,5 do spawn_particle(self,start.x,start.y,element.glow,70) end
+    for i=1,3 do spawn_particle(self,start.x,start.y,element.glow,70) end
 end
 local function build_mage(self)
     self.shadow = circle(self.center + v(0,-31), 23, c(0.015,0.02,0.04,0.65))
@@ -469,7 +469,7 @@ local function create_boss_visual(self,enemy)
             end
         end
     end
-    for i=1,math.min(4,model.parts) do
+    for i=1,math.min(6,model.parts) do
         local accent=model.accent
         local node=circle(enemy.screen_pos or self.center,4+i%2,c(accent[1],accent[2],accent[3]))
         enemy.visual_orbits[#enemy.visual_orbits+1]={node=node,angle=(i-1)*math.pi*2/4,phase=i*0.8}
@@ -482,7 +482,7 @@ local function update_boss_visual(self,enemy,dt)
     if not enemy.visual_pixels then return end
     enemy.visual_timer=(enemy.visual_timer or 0)-(dt or 0)
     if enemy.visual_timer>0 then return end
-    enemy.visual_timer=1/30
+    enemy.visual_timer=1/24
     local model=boss_visual.model(enemy.mutation)
     local pose=boss_visual.pose(enemy.mutation,self.time,enemy.boss_phase)
     local center=enemy.screen_pos or self.center
@@ -600,7 +600,7 @@ local function award_enemy(self,enemy)
     gui.set_enabled(enemy.hp_bar,false)
     if enemy.label then gui.set_enabled(enemy.label,false) end
     for _,part in ipairs(enemy.visual_pixels or {}) do gui.set_enabled(part.node,false) end
-    for _,part in ipairs(enemy.visual_orbits or {}) do gui.set_enabled(part.node,false) end
+    for _,part in ipairs(enemy.visual_orbits or {}) do gui.set_enabled(part.node,false) end\n    if enemy.visual_aura then gui.set_enabled(enemy.visual_aura,false) end
     spawn_particle(self,enemy.screen_pos.x,enemy.screen_pos.y,c(1,0.8,0.35),220)
 end
 local function set_lab_visible(self,visible)
@@ -1017,7 +1017,7 @@ function update(self,dt)
                     end
                 end
             end
-            for k=1,10 do spawn_particle(self,p.pos.x,p.pos.y,ELEMENTS[p.element].glow,180) end
+            for k=1,6 do spawn_particle(self,p.pos.x,p.pos.y,ELEMENTS[p.element].glow,180) end
             if killed then award_enemy(self,p.target) end
             gui.delete_node(p.node);gui.delete_node(p.halo)
             table.remove(self.projectiles,i)
