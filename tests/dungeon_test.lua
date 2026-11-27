@@ -1,12 +1,66 @@
 local dungeon=require "game.dungeon"
-local a=dungeon.generate(7788,8);local b=dungeon.generate(7788,8)
-assert(#a==8 and #b==8)
-for i=1,8 do
- assert(a[i].id==b[i].id and a[i].biome==b[i].biome and a[i].seed==b[i].seed,"Route generation must be deterministic")
- assert(a[i].branches[1] and a[i].branches[2] and a[i].enemy_hp>=0.9 and a[i].enemy_hp<=1.2)
- local stats=dungeon.room_stats(a[i]);assert(stats.reward>=1 and stats.reward<=2)
+local function reachable_count(room)
+ local g=room.layout;local queue={{g.cx,g.cy}};local seen={[g.cy..":"..g.cx]=true};local head=1
+ while head<=#queue do
+  local p=queue[head];head=head+1
+  for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}}) do
+   local x,y=p[1]+d[1],p[2]+d[2];local key=y..":"..x
+   if x>=1 and y>=1 and x<=g.width and y<=g.height and g.grid[y][x]==0 and not seen[key] then seen[key]=true;queue[#queue+1]={x,y} end
+  end
+ end
+ local count=0;for y=1,g.height do for x=1,g.width do if g.grid[y][x]==0 then count=count+1;assert(seen[y..":"..x],"Every floor tile must be reachable") end end end
+ return count
 end
-local index,ok=dungeon.advance(a,1,1);assert(ok and index>=2 and index<=8)
-local current=dungeon.current(a,index);assert(current and current.name and current.biome)
-local last,advanced=dungeon.advance(a,8,2);assert(not advanced and last==8)
-print("OK: deterministic eight-room routes, branching, room modifiers and route bounds")
+for seed=1,300 do
+ local a=dungeon.generate(seed,8);local b=dungeon.generate(seed,8)
+ assert(#a==8 and #b==8)
+ for i=1,8 do
+  assert(a[i].id==b[i].id and a[i].biome==b[i].biome and a[i].seed==b[i].seed,"Seed must reproduce route")
+  assert(a[i].layout.width==17 and a[i].layout.height==13)
+  assert(#a[i].layout.obstacles>0,"Rooms must contain physical obstacles")
+  assert(#a[i].layout.doors==4)
+  assert(reachable_count(a[i])>45)
+  assert(dungeon.is_walkable(a[i],0,0,12),"Spawn must be walkable")
+  assert(a[i].branches[1]~=a[i].branches[2],"Branch choices must differ")
+  assert(a[i].event_id)
+  local chest=false;for _,p in ipairs(a[i].layout.points) do if p.kind=="chest" then chest=true end end
+  assert(chest,"Every room must contain a chest")
+ end
+ local room=a[1];local opts=dungeon.branch_options(room);assert(#opts==2)
+ local index,ok=dungeon.advance(a,1,1);assert(ok and index==2 and a[2].id==opts[1],"Choice 1 must determine next room")
+ local before=a[2].seed
+ local c=dungeon.generate(seed,8);local idx,ok2=dungeon.advance(c,1,2)
+ assert(ok2 and idx==2 and c[2].id==c[1].branches[2],"Choice 2 must determine next room")
+ assert(c[2].id~=a[2].id,"Distinct branch choices must lead to distinct room types")
+ local next1=dungeon.nearest_walkable(room,900,700)
+ local nx,ny=dungeon.nearest_walkable(room,900,700)
+ assert(dungeon.is_walkable(room,nx,ny,12),"Spawn resolver must find safe tile")
+ local movedx,movedy=dungeon.move(room,0,0,1000,0,12)
+ assert(dungeon.is_walkable(room,movedx,movedy,12),"Collision solver must keep player inside room")
+ local secret=room.layout.secret
+ if secret then
+  assert(not secret.discovered)
+  assert(dungeon.reveal_secret(room,secret.x,secret.y,96))
+  assert(secret.discovered)
+  assert(dungeon.claim_secret(room,secret.x,secret.y,32))
+  assert(not dungeon.claim_secret(room,secret.x,secret.y,32),"Secret reward is one-time")
+ end
+ local chest=dungeon.claim_point(room,"chest",room.layout.points[2].x,room.layout.points[2].y,32)
+ assert(chest and chest.kind=="chest")
+ assert(not dungeon.claim_point(room,"chest",chest.x,chest.y,32),"Chest reward is one-time")
+ local event=dungeon.claim_point(room,"event",room.layout.points[3].x,room.layout.points[3].y,32)
+ assert(event and event.kind=="event")
+end
+local previous=dungeon.long_run_scale(0,1)
+local mid=dungeon.long_run_scale(250,10)
+local late=dungeon.long_run_scale(10000,50)
+assert(previous.hp==1 and mid.hp>previous.hp and late.hp==2.2)
+assert(mid.damage>previous.damage and late.damage==1.65)
+assert(late.speed==1.28 and late.reward==1.35)
+for kills=0,10000,25 do
+ local scale=dungeon.long_run_scale(kills,math.max(1,math.floor(kills/10)))
+ assert(scale.hp>=1 and scale.hp<=2.2 and scale.damage>=1 and scale.damage<=1.65)
+ assert(scale.speed>=1 and scale.speed<=1.28 and scale.reward>=1 and scale.reward<=1.35)
+end
+local last,advanced=dungeon.advance(a,8,1);assert(not advanced and last==8)
+print("OK: 2400 deterministic physical rooms, connected floor plans, collisions, branch choice, secrets, chests, events and long-run scaling")
