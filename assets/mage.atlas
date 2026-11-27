@@ -1,33 +1,23 @@
-images {
-  image: "/assets/mage_sheet.png"
-  sprite_trim_mode: SPRITE_TRIM_MODE_OFF
-}
-margin: 0
-inner_padding: 0
-extrude_borders: 0
-use_geometries: 0
-max_page_width: 0
-max_page_height: 0
-tile_width: 32
-tile_height: 40
 animations {
   id: "idle"
-  start_tile: 0
-  end_tile: 0
+  images { image: "/assets/mage_0.png" }
   fps: 1
   playback: PLAYBACK_LOOP_FORWARD
 }
 animations {
   id: "walk"
-  start_tile: 0
-  end_tile: 3
+  images { image: "/assets/mage_0.png" }
+  images { image: "/assets/mage_1.png" }
+  images { image: "/assets/mage_2.png" }
+  images { image: "/assets/mage_3.png" }
   fps: 8
   playback: PLAYBACK_LOOP_FORWARD
 }
 animations {
   id: "cast"
-  start_tile: 1
-  end_tile: 3
+  images { image: "/assets/mage_1.png" }
+  images { image: "/assets/mage_2.png" }
+  images { image: "/assets/mage_3.png" }
   fps: 12
   playback: PLAYBACK_ONCE_FORWARD
 }
