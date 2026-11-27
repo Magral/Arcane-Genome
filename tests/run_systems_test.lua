@@ -69,7 +69,7 @@ for i,c in ipairs(all_contracts) do
 end
 assert(#contracts.generate(9,-2)==0)
 local bad_contracts=contracts.normalize({claimed="bad",progress={x=-4}, {id="not_a_contract"}})
-assert(#bad_contracts==0 and bad_contracts.progress.x==0)
+assert(#bad_contracts==0 and bad_contracts.progress.x==nil)
 
 -- Difficulty unlocks and scaling remain bounded and monotonic.
 local meta={best_level=8,boss_kills=10,deepest_room=8}
