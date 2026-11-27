@@ -91,6 +91,14 @@ local normalized=save.normalize(profile)
 assert(normalized.version==2 and normalized.quests.completed.archivist)
 assert(normalized.contracts.list[1].id==c1[1].id and normalized.contracts.list.claimed[c1[1].id] and normalized.meta.selected_difficulty=="endless")
 assert(normalized.meta.legacy.points==profile.meta.legacy.points)
+local storage={}
+storage.save=function(_,data) storage.data=save.copy(data);return true end
+storage.load=function() return storage.data end
+assert(save.store(profile,storage))
+local restored,status=save.load(storage)
+assert(status=="loaded" and restored.version==2)
+assert(restored.quests.completed.archivist and restored.contracts.list[1].id==c1[1].id)
+assert(restored.meta.legacy.points==profile.meta.legacy.points and restored.meta.selected_difficulty=="endless")
 local legacy_profile=save.normalize({version=1,meta={total_runs=3,total_xp=100},evolution={}})
 assert(legacy_profile.version==2 and legacy_profile.meta.legacy.points==0)
 print("OK: NPC quest branches, contracts, difficulty, endless route, equipment sets, inheritance, boss models and v2 persistence")
