@@ -28,7 +28,12 @@ local items={
  {id="ash_crown",name="Корона пепла",rarity="rare",damage=0.12,fire=0.2},
  {id="frost_lens",name="Линза вечной зимы",rarity="rare",damage=0.08,ice=0.22},
  {id="storm_quill",name="Перо грозы",rarity="epic",damage=0.15,lightning=0.25,rate=0.08},
- {id="genesis_core",name="Ядро генезиса",rarity="legendary",damage=0.2,hp=20,rate=0.1}
+ {id="genesis_core",name="Ядро генезиса",rarity="legendary",damage=0.2,hp=20,rate=0.1},
+ {id="ember_soul",name="Душа первопламени",rarity="legendary",generation=2,damage=0.16,fire=0.24,burn=1.3,effect="burn",effect_name="Первопламя",description="Горение наносит на 30% больше урона"},
+ {id="glacial_heart",name="Сердце ледяного титана",rarity="legendary",generation=2,damage=0.12,ice=0.26,slow=1.25,effect="shatter",effect_name="Хрупкий лёд",description="Замедление усиливается на 25%"},
+ {id="storm_circuit",name="Контур громового бога",rarity="legendary",generation=2,damage=0.14,lightning=0.28,chain=2,effect="overload",effect_name="Цепной разряд",description="Две дополнительные цели цепной молнии"},
+ {id="void_anchor",name="Якорь пустоты",rarity="legendary",damage=0.1,hp=32,ward=0.12,effect="ward",effect_name="Пустотный барьер",description="Снижает получаемый урон на 12%"},
+ {id="world_seed",name="Семя мироздания",rarity="legendary",generation=2,damage=0.22,rate=0.12,hp=18,fortune=0.15,effect="genesis",effect_name="Живой генезис",description="Усиливает все генетические бонусы на 15%"}
 }
 local function rng(seed)
  local s=(math.floor(seed)*104729)%2147483647;if s<=0 then s=s+2147483646 end
@@ -150,6 +155,11 @@ function M.roll_item(seed,luck)
  copy.level=1
  return copy
 end
+function M.item_catalog() return items end
+function M.item_info(id)
+ for _,item in ipairs(items) do if item.id==id then return item end end
+ return nil
+end
 function M.add_item(state,item)
  if not item or not item.id then return false end
  local copy={};for k,v in pairs(item) do copy[k]=v end
@@ -194,7 +204,7 @@ function M.item_upgrade_preview(state,index)
  return {before=before,after=after,delta=delta,next_level=next_level}
 end
 function M.item_stats(state)
- local out={damage=1,rate=1,hp=0,fire=1,ice=1,lightning=1}
+ local out={damage=1,rate=1,hp=0,fire=1,ice=1,lightning=1,burn=1,slow=1,chain=0,ward=0,fortune=0,genesis=1}
  for _,item in ipairs(state.items) do
   local level=math.max(1,math.min(5,item.level or 1))
   local scale=1+0.08*(level-1)
@@ -204,6 +214,12 @@ function M.item_stats(state)
   out.fire=out.fire*(1+(item.fire or 0)*scale)
   out.ice=out.ice*(1+(item.ice or 0)*scale)
   out.lightning=out.lightning*(1+(item.lightning or 0)*scale)
+  out.burn=out.burn*(item.burn or 1)
+  out.slow=out.slow*(item.slow or 1)
+  out.chain=out.chain+(item.chain or 0)
+  out.ward=math.min(0.5,out.ward+(item.ward or 0))
+  out.fortune=out.fortune+(item.fortune or 0)
+  out.genesis=out.genesis*(item.genesis or 1)
  end
  return out
 end
