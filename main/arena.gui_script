@@ -257,7 +257,7 @@ function update(self,dt)
     self.cast_timer=self.cast_timer-dt
     if self.cast_timer<=0 then
         local current=self.element
-        self.cast_timer=self.element_stats[current].cooldown
+        self.cast_timer=self.element_stats[current].cooldown*self.progress.cooldown
         local target=nearest_enemy(self)
         if target then
             spawn_projectile(self,target)
@@ -300,6 +300,18 @@ function update(self,dt)
                 self.kills=(self.kills or 0)+1
                 spawn_particle(self,p.target.screen_pos.x,p.target.screen_pos.y,c(1,0.8,0.35),220)
                 p.target.respawn=2.5
+                if not p.target.rewarded then
+                    p.target.rewarded=true
+                    local drop=loot.drop(self.seed+self.kills+(p.target.kind=="elite" and 300 or 0),p.target.kind,self.progress.loot_bonus)
+                    if progression.add_xp(self.progress,drop.xp) then
+                        for ci,choice in ipairs(progression.roll_choices(self.progress)) do
+                            gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\n"..choice.description)
+                            gui.set_enabled(self.choice_labels[ci],true)
+                        end
+                    end
+                    progression.add_materials(self.progress,drop.materials)
+                    self.last_drop=drop
+                end
             end
             gui.delete_node(p.node);gui.delete_node(p.halo)
             table.remove(self.projectiles,i)
@@ -329,10 +341,10 @@ function on_input(self,action_id,action)
     if action_id==hash("touch") and action.pressed then
         if self.progress.choices then
             local index=math.min(3,math.max(1,math.floor(action.x/(self.w/3))+1))
-            if progression.choose(self.progress,index,{hp=self.player_hp,max_hp=self.player_max_hp}) then
-                local player={hp=self.player_hp,max_hp=self.player_max_hp}
-                -- Применяем выбранное улучшение к живому персонажу.
-                local choice=self.progress.choices
+            local player={hp=self.player_hp,max_hp=self.player_max_hp}
+            if progression.choose(self.progress,index,player) then
+                self.player_hp=player.hp
+                self.player_max_hp=player.max_hp
                 for i=1,3 do gui.set_text(self.choice_labels[i],"");gui.set_enabled(self.choice_labels[i],false) end
             end
             return true
