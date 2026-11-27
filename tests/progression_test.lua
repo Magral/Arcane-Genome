@@ -10,5 +10,7 @@ local enemy={hp=20,speed=10};effects.apply(enemy,"burn",2,2);effects.apply(enemy
 assert(effects.speed_multiplier(enemy)==0.35);assert(effects.update(enemy,0.1)==2)
 effects.update(enemy,1.1);assert(effects.speed_multiplier(enemy)==1)
 effects.apply(enemy,"chain",4);assert(effects.update(enemy,0.01)==4)
-assert(loot.drop(123,"elite",0).xp==8)
+local drop=loot.drop(123,"elite",0);assert(drop.xp==8 and type(drop.materials)=="number")
+local pickup_player={hp=80,max_hp=100};local choice_progress=pmod.new(9);pmod.add_materials(choice_progress,drop.materials);assert(choice_progress.materials==drop.materials)
+assert(loot.drop(123,"elite",0).xp==8,"Добыча должна быть детерминированной")
 print("OK: XP, level-up choices, materials, status effects and loot")
