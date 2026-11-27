@@ -182,7 +182,7 @@ local function shift_biome(self)
     for _,enemy in ipairs(self.enemies) do
         if enemy.kind~="boss" and enemy.alive then
             local ratio=enemy.max_hp>0 and enemy.hp/enemy.max_hp or 1
-            apply_enemy_modifiers(enemy,self.biome)
+            apply_enemy_modifiers(self,enemy,self.biome)
             enemy.hp=math.max(1,enemy.max_hp*ratio)
         end
     end
@@ -664,7 +664,7 @@ function update(self,dt)
                 if enemy.label then gui.delete_node(enemy.label) end
             elseif enemy.respawn<=0 then
                 enemy.x=self.world.x+math.random(-240,240);enemy.y=self.world.y+math.random(130,260)
-                apply_enemy_modifiers(enemy,self.biome)
+                apply_enemy_modifiers(self,enemy,self.biome)
                 enemy.hp=enemy.max_hp;enemy.alive=true;enemy.respawn=nil;enemy.rewarded=nil;enemy.effects=nil
                 gui.set_enabled(enemy.node,true);gui.set_enabled(enemy.hp_bg,true);gui.set_enabled(enemy.hp_bar,true)
                 gui.set_color(enemy.node,enemy.kind=="elite" and c(0.95,0.65,0.2) or enemy.kind=="stalker" and c(0.9,0.3,0.28) or c(0.42,0.18,0.62))
@@ -680,7 +680,7 @@ function update(self,dt)
         for _,enemy in ipairs(self.enemies) do
             if enemy.kind~="boss" and enemy.alive then
                 local ratio=enemy.max_hp>0 and enemy.hp/enemy.max_hp or 1
-                apply_enemy_modifiers(enemy,self.biome)
+                apply_enemy_modifiers(self,enemy,self.biome)
                 enemy.hp=math.max(1,enemy.max_hp*ratio)
             end
         end
