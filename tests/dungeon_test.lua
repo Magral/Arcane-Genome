@@ -50,10 +50,12 @@ for seed=1,300 do
   assert(dungeon.leave_secret(room),"Leaving the secret chamber must claim its one-time reward")
   assert(not dungeon.leave_secret(room),"Secret chamber reward cannot be claimed twice")
  end
- local chest=dungeon.claim_point(room,"chest",room.layout.points[2].x,room.layout.points[2].y,32)
+ local chest_point;for _,point in ipairs(room.layout.points) do if point.kind=="chest" then chest_point=point end end
+ local chest=dungeon.claim_point(room,"chest",chest_point.x,chest_point.y,32)
  assert(chest and chest.kind=="chest")
  assert(not dungeon.claim_point(room,"chest",chest.x,chest.y,32),"Chest reward is one-time")
- local event=dungeon.claim_point(room,"event",room.layout.points[3].x,room.layout.points[3].y,32)
+ local event_point;for _,point in ipairs(room.layout.points) do if point.kind=="event" then event_point=point end end
+ local event=dungeon.claim_point(room,"event",event_point.x,event_point.y,32)
  assert(event and event.kind=="event")
 end
 local previous=dungeon.long_run_scale(0,1)
