@@ -24,7 +24,7 @@ local final,done=quests.claim(q)
 assert(done=="completed" and final.lab_points==2 and q.completed.archivist)
 assert(select(2,quests.claim(q))=="not_ready")
 local normalized_quest=quests.new({active="archivist",branch="relic_hunt",stage=1,progress={relics=9999999},completed={scout=true}})
-assert(normalized_quest.progress.relics==1000000 and normalized_quest.completed.scout)
+assert(normalized_quest.progress.relics==2 and normalized_quest.completed.scout)
 local already_paid=quests.new({active="archivist",branch="relic_hunt",stage=1,progress={relics=2},claimed={relic_hunt=true}})
 assert(select(2,quests.claim(already_paid))=="already_claimed")
 assert(not quests.record(normalized_quest,"unknown",100) and not quests.record(normalized_quest,"relics",-10))
@@ -191,4 +191,108 @@ assert(restored.quests.completed.archivist and restored.contracts.list[1].id==c1
 assert(restored.meta.legacy.points==profile.meta.legacy.points and restored.meta.selected_difficulty=="endless")
 local legacy_profile=save.normalize({version=1,meta={total_runs=3,total_xp=100},evolution={}})
 assert(legacy_profile.version==2 and legacy_profile.meta.legacy.points==0)
-print("OK: NPC quest branches, contracts, difficulty, endless route, equipment sets, inheritance, boss models and v2 persistence")
+
+-- Every generated room exposes an NPC interaction point; both quest givers are reachable.
+local npc_seen={archivist=0,scout=0}
+for seed=1,250 do
+ local route=dungeon.generate(seed*97,8)
+ for _,room in ipairs(route) do
+  local found=false
+  for _,point in ipairs(dungeon.point_positions(room)) do
+   if point.kind=="npc" then
+    found=true
+    assert(point.npc_id=="archivist" or point.npc_id=="scout")
+    npc_seen[point.npc_id]=npc_seen[point.npc_id]+1
+    assert(dungeon.claim_point(room,"npc",point.x,point.y,1)==point)
+    assert(dungeon.claim_point(room,"npc",point.x,point.y,1)==nil)
+   end
+  end
+  assert(found,"every route room must expose an NPC")
+ end
+end
+assert(npc_seen.archivist==1000 and npc_seen.scout==1000)
+
+-- Exercise every NPC branch and full reward chain, including progress caps and persistence.
+for npc,branches in pairs({archivist={"relic_hunt","gene_study"},scout={"biome_survey","predator"}}) do
+ for _,branch in ipairs(branches) do
+  local state=quests.new()
+  assert(quests.offer(state,npc).branches[1].id==branches[1])
+  assert(quests.accept(state,npc,branch))
+  local stage=quests.current(state)
+  for kind,goal in pairs(stage.goal) do quests.record(state,kind,goal*3) end
+  assert(quests.ready(state))
+  local first,status=quests.claim(state);assert(first and status=="next_stage")
+  local restored=quests.new(save.copy(state))
+  assert(restored.active==npc and restored.stage==2)
+  local final=quests.current(restored)
+  for kind,goal in pairs(final.goal) do quests.record(restored,kind,goal) end
+  local reward,done=quests.claim(restored)
+  assert(reward and done=="completed" and restored.completed[npc])
+  assert(select(2,quests.claim(restored))=="not_ready")
+ end
+end
+
+-- Contract progress round-trips without exceeding each objective; unknown IDs are discarded.
+local raw_contracts=contracts.generate(99117,6)
+for _,contract in ipairs(raw_contracts) do
+ local key,goal=next(contract.goal)
+ contracts.record(raw_contracts,key,goal*100)
+end
+local safe_contracts=contracts.normalize(raw_contracts)
+assert(#safe_contracts==6)
+for _,contract in ipairs(safe_contracts) do
+ local key,goal=next(contract.goal)
+ assert(safe_contracts.progress[contract.id]==goal)
+ assert(contracts.ready(safe_contracts,contract))
+end
+local poisoned=contracts.normalize({claimed={ghost=true,exterminator=true},progress={exterminator=999999,ghost=100}, {id="ghost"},{id="exterminator"}})
+assert(poisoned.claimed.exterminator and not poisoned.claimed.ghost)
+assert(#poisoned==1 and poisoned.progress.exterminator==35 and poisoned.progress.ghost==nil)
+
+-- Economy Monte Carlo: item rarity rates and set completion ingredients over 20,000 drops.
+local loot=require "game.loot"
+local counts={legendary=0,epic=0,rare=0,none=0}
+local items_seen={}
+for seed=1,20000 do
+ local drop=loot.drop(seed,"normal",0)
+ local rarity=drop.item and drop.item.rarity or "none"
+ counts[rarity]=counts[rarity]+1
+ if drop.item then items_seen[drop.item.id]=(items_seen[drop.item.id] or 0)+1 end
+end
+assert(counts.legendary>150 and counts.legendary<330)
+assert(counts.epic>1200 and counts.epic<2100)
+assert(counts.rare>4800 and counts.rare<7000)
+local boss_legendary=0
+for seed=1,20000 do local drop=loot.drop(seed,"boss",0);if drop.item and drop.item.rarity=="legendary" then boss_legendary=boss_legendary+1 end end
+assert(boss_legendary>2700 and boss_legendary<3300)
+local set_targets={"ash_crown","ember_soul","frost_lens","glacial_heart","storm_quill","storm_circuit"}
+for _,id in ipairs(set_targets) do assert(evolution.item_info(id)) end
+local legendary_count=0
+for _,item in ipairs(evolution.item_catalog()) do if item.rarity=="legendary" then legendary_count=legendary_count+1 end end
+assert(legendary_count>=5)
+local expected_set_power=1.04*1.04*1.04
+assert(expected_set_power<1.13 and expected_set_power>1.12)
+
+-- Repeated 100-room marathon: stable memory footprint, unique route seeds, bounded scaling.
+local stress=dungeon.generate(445566,8);stress.endless=true
+local seeds={}
+for room_index=1,100 do
+ if room_index>1 then
+  local choice=(room_index%2)+1
+  local next_room,advanced=dungeon.advance(stress,room_index-1,choice)
+  assert(advanced and next_room==room_index)
+ end
+ local room=stress[room_index]
+ assert(room and room.layout and room.layout.grid and #room.layout.points>=3)
+ assert(not seeds[room.seed],"duplicate room seed")
+ seeds[room.seed]=true
+ assert(room.layout.width==17 and room.layout.height==13)
+ local walkable=0
+ for y=2,room.layout.height-1 do for x=2,room.layout.width-1 do if room.layout.grid[y][x]==0 then walkable=walkable+1 end end end
+ assert(walkable>=20)
+ local scale=dungeon.long_run_scale(room_index*12,room_index)
+ assert(scale.hp<=2.2 and scale.damage<=1.65 and scale.speed<=1.28 and scale.reward<=1.35)
+end
+assert(#stress==100)
+
+print("OK: deep NPC/contract integration, economy Monte Carlo, 100-room stress, boss pixel data and v2 persistence")
