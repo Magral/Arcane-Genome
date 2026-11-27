@@ -5,6 +5,8 @@ local progression = require "game.progression"
 local effects = require "game.effects"
 local loot = require "game.loot"
 local evolution = require "game.evolution"
+local save_profile = require "game.save"
+local laboratory = require "game.laboratory"
 local MOVE_SPEED = 230
 local MAX_PARTICLES = 72
 local TILE = 74
@@ -142,10 +144,18 @@ local function nearest_enemy(self)
     end
     return best
 end
+local function persist_profile(self)
+    self.profile.evolution=save_profile.copy(self.evolution)
+    self.profile.meta.best_level=math.max(self.profile.meta.best_level,self.progress.level)
+    self.profile.meta.total_kills=self.profile.meta.total_kills+self.pending_kills
+    self.pending_kills=0
+    save_profile.store(self.profile)
+end
 local function award_enemy(self,enemy)
     if enemy.rewarded then return end
     enemy.rewarded=true
     self.kills=self.kills+1
+    self.pending_kills=self.pending_kills+1
     local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or 0),enemy.kind,self.progress.loot_bonus)
     if progression.add_xp(self.progress,drop.xp) then
         for ci,choice in ipairs(progression.roll_choices(self.progress)) do
@@ -182,7 +192,15 @@ function init(self)
     self.seed=os.time()
     math.randomseed(self.seed)
     self.progress=progression.new(self.seed)
-    self.evolution=evolution.new()
+    self.profile=save_profile.load()
+    self.evolution=self.profile.evolution
+    self.evolution.synergies={}
+    local owned={}
+    for gene,count in pairs(self.evolution.genes) do owned[gene]=count>0 end
+    evolution.activate_synergies(self.evolution,owned)
+    self.meta=self.profile.meta
+    self.meta.total_runs=self.meta.total_runs+1
+    self.pending_kills=0
     self.kills=0
     self.element_stats={}
     self.mutations={}
@@ -222,6 +240,22 @@ function init(self)
     gui.set_color(self.evolution_label,c(0.55,0.95,0.82))
     self.material_label=gui.new_text_node(v(w-160,50),"C 0  F 0  S 0  P 0")
     gui.set_color(self.material_label,c(0.65,0.9,0.85))
+    self.lab_button=gui.new_text_node(v(w-66,h-54),"[ LAB ]")
+    gui.set_color(self.lab_button,c(0.95,0.76,0.35))
+    self.lab_panel=gui.new_box_node(v(w*0.5,h*0.5),v(w*0.84,h*0.68))
+    gui.set_color(self.lab_panel,c(0.035,0.045,0.09,0.96))
+    self.lab_title=gui.new_text_node(v(w*0.5,h*0.78),"GENETIC LABORATORY")
+    self.lab_tree=gui.new_text_node(v(w*0.5,h*0.61),"")
+    self.lab_relic=gui.new_text_node(v(w*0.5,h*0.34),"")
+    self.lab_actions=gui.new_text_node(v(w*0.5,h*0.19),"[ CLOSE ] [ UPGRADE ] [ SALVAGE ] [ NEXT ]")
+    gui.set_color(self.lab_title,c(0.65,0.9,1))
+    gui.set_color(self.lab_tree,c(0.8,0.85,1))
+    gui.set_color(self.lab_relic,c(1,0.8,0.45))
+    gui.set_color(self.lab_actions,c(0.55,0.95,0.82))
+    for _,node in ipairs({self.lab_panel,self.lab_title,self.lab_tree,self.lab_relic,self.lab_actions}) do gui.set_enabled(node,false) end
+    self.lab_open=false
+    self.selected_relic=1
+    persist_profile(self)
 end
 function update(self,dt)
     self.time=self.time+dt
@@ -301,6 +335,9 @@ function update(self,dt)
             end
             evolution.add_materials(self.evolution,item.materials)
             if item.item then evolution.add_item(self.evolution,item.item);self.player_max_hp=self.player_max_hp+(item.item.hp or 0);self.player_hp=math.min(self.player_max_hp,self.player_hp+(item.item.hp or 0)) end
+            self.meta.total_xp=self.meta.total_xp+item.xp
+            self.meta.lab_points=math.floor(self.meta.total_xp/100)
+            persist_profile(self)
             gui.delete_node(item.node);gui.delete_node(item.core)
             self.last_drop={xp=item.xp,materials=item.materials,item=item.item}
             table.remove(self.pickups,i)
@@ -309,7 +346,23 @@ function update(self,dt)
     local mats=self.evolution.materials
     gui.set_text(self.material_label,"C "..mats.cinder.."  F "..mats.frost.."  S "..mats.storm.."  P "..mats.prism)
     if self.last_drop then gui.set_text(self.status_label,"+"..self.last_drop.xp.." XP  "..(self.last_drop.item and self.last_drop.item.name or "геноматериалы")) end
-    if self.player_hp<=0 then gui.set_text(self.title,"DEFEATED  /  TAP TO RESTART") end
+    if self.player_hp<=0 and not self.run_saved then
+        gui.set_text(self.title,"DEFEATED  /  TAP TO RESTART")
+        persist_profile(self)
+        self.run_saved=true
+    end
+    if self.lab_open then
+        local lines={"GENE TREE  |  GENERATION 0 -> 1 -> 2"}
+        for _,entry in ipairs(laboratory.tree()) do
+            local owned=(self.evolution.genes[entry.result] or 0)>0 and " [OWNED]" or ""
+            lines[#lines+1]=entry.result.."  <=  "..entry.parents[1].." + "..entry.parents[2]..owned
+        end
+        local synergies={}
+        for _,synergy in ipairs(self.evolution.synergies) do synergies[#synergies+1]=synergy.name end
+        gui.set_text(self.lab_tree,table.concat(lines,"\n").."\nSYNERGIES: "..(#synergies>0 and table.concat(synergies,", ") or "нет активных"))
+        local relic=self.evolution.items[self.selected_relic]
+        gui.set_text(self.lab_relic,relic and (relic.name.."  "..string.upper(relic.rarity or "rare").."  LV "..(relic.level or 1).."/5") or "Реликвии не найдены")
+    end
     local synergy_rate=1
     for _,synergy in ipairs(self.evolution.synergies) do synergy_rate=synergy_rate*(1+(synergy.rate or 0)) end
     self.cast_timer=self.cast_timer-dt*synergy_rate
@@ -387,6 +440,35 @@ function update(self,dt)
 end
 function on_input(self,action_id,action)
     if action_id==hash("touch") and action.pressed then
+        if self.lab_open then
+            if action.y<self.h*0.28 and action.x<self.w*0.25 then
+                self.lab_open=false
+                for _,node in ipairs({self.lab_panel,self.lab_title,self.lab_tree,self.lab_relic,self.lab_actions}) do gui.set_enabled(node,false) end
+                return true
+            elseif action.y<self.h*0.28 then
+                if action.x<self.w*0.5 then
+                    if #self.evolution.items>0 then
+                        local ok,err=laboratory.upgrade_relic(self.evolution,self.selected_relic)
+                        self.last_evolution=ok and "Реликвия улучшена" or (err=="max_level" and "Максимальный уровень" or "Не хватает материалов")
+                    end
+                elseif #self.evolution.items>0 then
+                    local ok=laboratory.salvage_relic(self.evolution,self.selected_relic)
+                    if ok then self.selected_relic=math.max(1,math.min(self.selected_relic,#self.evolution.items)) end
+                end
+                persist_profile(self)
+                return true
+            elseif action.x<self.w*0.25 then
+                self.selected_relic=math.max(1,self.selected_relic-1);return true
+            elseif action.x>self.w*0.75 then
+                self.selected_relic=math.min(#self.evolution.items,self.selected_relic+1);return true
+            end
+            return true
+        end
+        if action.x>self.w-125 and action.y>self.h-100 then
+            self.lab_open=true
+            for _,node in ipairs({self.lab_panel,self.lab_title,self.lab_tree,self.lab_relic,self.lab_actions}) do gui.set_enabled(node,true) end
+            return true
+        end
         if self.progress.choices then
             local index=math.min(3,math.max(1,math.floor(action.x/(self.w/3))+1))
             local player={hp=self.player_hp,max_hp=self.player_max_hp}
@@ -407,6 +489,7 @@ function on_input(self,action_id,action)
                 local recipe=recipes[self.recipe_index]
                 local ok=evolution.craft(self.evolution,recipe.id)
                 self.last_evolution=ok and ("Создан ген: "..recipe.name) or "Недостаточно геноматериалов"
+                persist_profile(self)
             elseif x<self.w*0.75 then
                 local genes={"emberheart","glacier","tempest","prismatic"}
                 local crafted=false
@@ -417,7 +500,7 @@ function on_input(self,action_id,action)
                     end
                     if crafted then break end
                 end
-                if not crafted then self.last_evolution="Нет совместимых генов для скрещивания" end
+                if not crafted then self.last_evolution="Нет совместимых генов для скрещивания" else persist_profile(self) end
             else
                 local elements={"fire","ice","lightning"}
                 local branches={fire={"inferno","soulflame"},ice={"permafrost","shatter"},lightning={"stormweb","thunderlord"}}
@@ -427,10 +510,12 @@ function on_input(self,action_id,action)
                 local next_branch=(current==list[1] and list[2] or list[1])
                 evolution.evolve_spell(self.evolution,element,next_branch)
                 self.last_evolution="Эволюция: "..next_branch
+                persist_profile(self)
             end
             local owned={}
             for gene,count in pairs(self.evolution.genes) do owned[gene]=count>0 end
             evolution.activate_synergies(self.evolution,owned)
+            persist_profile(self)
             gui.set_text(self.evolution_label,self.last_evolution or "RECIPE | CRAFT | CROSS | EVOLVE")
             return true
         end
@@ -439,5 +524,6 @@ function on_input(self,action_id,action)
     end
 end
 function final(self)
+    if self.profile and self.evolution then persist_profile(self) end
     msg.post(".","release_input_focus")
 end
