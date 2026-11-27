@@ -438,15 +438,46 @@ local function open_route_choice(self)
     gui.set_text(self.route_choice_labels[2],"2. "..(names[ids[2]] or ids[2]).."  /  выбрать")
     for _,node in ipairs(self.route_choice_labels) do gui.set_enabled(node,true) end
 end
+local function create_boss_visual(self,enemy)
+    local model=boss_visual.model(enemy.mutation)
+    local accent=model.accent
+    enemy.visual_parts={}
+    for i=1,model.parts do
+        local angle=(i-1)*math.pi*2/model.parts
+        local radius=(i%2==0 and 36 or 27)*model.scale
+        local pos=enemy.screen_pos or self.center
+        local node
+        if model.body=="colossus" and i%2==0 then node=box(pos,v(18,28),c(accent[1],accent[2],accent[3]),angle*180/math.pi)
+        elseif model.body=="archon" and i%3==0 then node=box(pos,v(9,34),c(accent[1],accent[2],accent[3]),angle*180/math.pi)
+        else node=circle(pos,i%2==0 and 11 or 8,c(accent[1],accent[2],accent[3])) end
+        enemy.visual_parts[#enemy.visual_parts+1]={node=node,angle=angle,radius=radius,phase=i*0.7}
+    end
+    enemy.visual_core=circle(enemy.screen_pos or self.center,22*model.scale,c(accent[1],accent[2],accent[3],0.48))
+end
+local function update_boss_visual(self,enemy)
+    if not enemy.visual_parts then return end
+    local model=boss_visual.model(enemy.mutation)
+    local pose=boss_visual.pose(enemy.mutation,self.time,enemy.boss_phase)
+    local center=enemy.screen_pos or self.center
+    for _,part in ipairs(enemy.visual_parts) do
+        local a=part.angle+self.time*model.orbit*0.16
+        local radius=part.radius+pose.orbit*0.16
+        gui.set_position(part.node,center+v(math.cos(a)*radius,math.sin(a)*radius*0.55+pose.bob+math.sin(self.time*3+part.phase)*3))
+        gui.set_color(part.node,c(model.accent[1],model.accent[2],model.accent[3],0.72+pose.pulse*0.28))
+    end
+    gui.set_position(enemy.visual_core,center+v(0,pose.bob))
+    gui.set_size(enemy.visual_core,v(44*pose.scale,44*pose.scale))
+end
 local function spawn_boss(self)
     local enemy=boss_system.spawn(self.seed+self.kills*313,self.progress.level,self.biome)
     enemy.base_hp=enemy.max_hp
     enemy.base_speed=enemy.speed
     enemy.x,enemy.y=dungeon.nearest_walkable(self.route_room,self.world.x+math.random(-170,170),self.world.y+math.random(180,260))
     local long_run=dungeon.long_run_scale(self.kills,self.progress.level)
-    enemy.max_hp=math.floor(enemy.max_hp*long_run.hp)
+    local difficulty=run_modes.scale(self.run_difficulty or "normal",self.route_index-1)
+    enemy.max_hp=math.floor(enemy.max_hp*long_run.hp*difficulty.hp)
     enemy.hp=enemy.max_hp
-    enemy.room_damage=long_run.damage
+    enemy.room_damage=long_run.damage*difficulty.damage
     biome_system.apply_enemy(enemy,self.biome)
     enemy.node=gui.new_box_node(self.center+v(enemy.x-self.world.x*0.5,enemy.y-self.world.y*0.25),v(92,92))
     gui.set_texture(enemy.node,"enemies")
@@ -457,6 +488,8 @@ local function spawn_boss(self)
     enemy.hp_bar=box(self.center+v(enemy.x,enemy.y+48),v(68,3),c(1,0.35,0.62))
     enemy.label=gui.new_text_node(self.center+v(enemy.x,enemy.y+66),enemy.name)
     gui.set_color(enemy.label,c(1,0.75,0.9))
+    enemy.screen_pos=self.center+v((enemy.x-self.world.x)*0.5-(enemy.y-self.world.y)*0.5,(enemy.x-self.world.x)*0.25+(enemy.y-self.world.y)*0.25)
+    create_boss_visual(self,enemy)
     self.enemies[#self.enemies+1]=enemy
     self.boss_alive=true
     self.last_evolution="ГЕНЕТИЧЕСКИЙ БОСС: "..enemy.name
@@ -474,7 +507,9 @@ local function nearest_enemy(self)
     return best
 end
 persist_profile=function(self)
-    self.profile.evolution=save_profile.copy(self.evolution)\n    self.profile.quests=save_profile.copy(self.quests)\n    self.profile.contracts=save_profile.copy(self.contracts)
+    self.profile.evolution=save_profile.copy(self.evolution)
+    self.profile.quests=save_profile.copy(self.quests)
+    self.profile.contracts=save_profile.copy(self.contracts)
     self.profile.meta.best_level=math.max(self.profile.meta.best_level,self.progress.level)
     self.profile.meta.total_kills=self.profile.meta.total_kills+self.pending_kills
     self.pending_kills=0
@@ -488,7 +523,11 @@ local function award_enemy(self,enemy)
     local relic_stats=evolution.item_stats(self.evolution)
     local room_stats=dungeon.room_stats(self.route_room)
     local long_run=dungeon.long_run_scale(self.kills,self.progress.level)
-    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or enemy.kind=="boss" and 900 or 0),enemy.kind,(self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2+relic_stats.fortune+biome_system.reward_bonus(self.biome)+mutations.reward_bonus(enemy))*room_stats.reward*long_run.reward*(self.difficulty_scale and self.difficulty_scale.reward or 1))\n    contract_system.record(self.contracts,"kills",1)\n    quest_system.record(self.quests,"kills",1)\n    if enemy.kind=="elite" then contract_system.record(self.contracts,"elites",1) end\n    if enemy.kind=="boss" then contract_system.record(self.contracts,"bosses",1);quest_system.record(self.quests,"bosses",1);self.run_bosses=(self.run_bosses or 0)+1 end
+    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or enemy.kind=="boss" and 900 or 0),enemy.kind,(self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2+relic_stats.fortune+biome_system.reward_bonus(self.biome)+mutations.reward_bonus(enemy))*room_stats.reward*long_run.reward*(self.difficulty_scale and self.difficulty_scale.reward or 1))
+    contract_system.record(self.contracts,"kills",1)
+    quest_system.record(self.quests,"kills",1)
+    if enemy.kind=="elite" then contract_system.record(self.contracts,"elites",1) end
+    if enemy.kind=="boss" then contract_system.record(self.contracts,"bosses",1);quest_system.record(self.quests,"bosses",1);self.run_bosses=(self.run_bosses or 0)+1 end
     if progression.add_xp(self.progress,drop.xp) then
         for ci,choice in ipairs(progression.roll_choices(self.progress)) do
             gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\n"..choice.description)
@@ -655,7 +694,8 @@ function init(self)
     self.equipment_hp_bonus=evolution.gene_stats(self.evolution).hp*evolution.item_stats(self.evolution).genesis+evolution.item_stats(self.evolution).hp
     self.player_max_hp=100+(self.meta.research.vitality or 0)*5+self.equipment_hp_bonus
     self.player_hp=self.player_max_hp
-    self.meta.total_runs=self.meta.total_runs+1\n    if not self.contracts or not self.contracts[1] then self.contracts=contract_system.generate(self.seed,3) end
+    self.meta.total_runs=self.meta.total_runs+1
+    if not self.contracts or not self.contracts[1] then self.contracts=contract_system.generate(self.seed,3) end
     self.pending_kills=0
     self.kills=0
     self.element_stats={}
@@ -825,7 +865,8 @@ function update(self,dt)
             enemy.screen_pos=self.center+v(enemy.x-self.world.x*0.5,enemy.y-self.world.y*0.25)
             gui.set_position(enemy.node,enemy.screen_pos)
             gui.set_position(enemy.hp_bg,enemy.screen_pos+v(0,enemy.kind=="boss" and 48 or 24))
-            gui.set_position(enemy.hp_bar,enemy.screen_pos+v(0,enemy.kind=="boss" and 48 or 24))\n            if enemy.kind=="boss" then update_boss_visual(self,enemy) end
+            gui.set_position(enemy.hp_bar,enemy.screen_pos+v(0,enemy.kind=="boss" and 48 or 24))
+            if enemy.kind=="boss" then update_boss_visual(self,enemy) end
             gui.set_size(enemy.hp_bar,v((enemy.kind=="boss" and 68 or 30)*(enemy.hp/enemy.max_hp),enemy.kind=="boss" and 3 or 2))
             if enemy.label then gui.set_position(enemy.label,enemy.screen_pos+v(0,66)) end
             if hit>0 and self.player_hit_cooldown<=0 then
@@ -863,7 +904,8 @@ function update(self,dt)
     end
     local mats=self.evolution.materials
     gui.set_text(self.material_label,"C "..mats.cinder.."  F "..mats.frost.."  S "..mats.storm.."  P "..mats.prism)
-    if self.last_drop then gui.set_text(self.status_label,"+"..self.last_drop.xp.." XP  "..(self.last_drop.item and self.last_drop.item.name or "геноматериалы")) end\n    if self.contracts and self.contracts[1] then gui.set_text(self.contract_button,"[ КОНТРАКТЫ "..tostring(self.contracts.progress[self.contracts[1].id] or 0).."/"..tostring((function() for _,n in pairs(self.contracts[1].goal) do return n end end)()).." ]") end
+    if self.last_drop then gui.set_text(self.status_label,"+"..self.last_drop.xp.." XP  "..(self.last_drop.item and self.last_drop.item.name or "геноматериалы")) end
+    if self.contracts and self.contracts[1] then gui.set_text(self.contract_button,"[ КОНТРАКТЫ "..tostring(self.contracts.progress[self.contracts[1].id] or 0).."/"..tostring((function() for _,n in pairs(self.contracts[1].goal) do return n end end)()).." ]") end
     if self.player_hp<=0 and not self.run_saved then
         save_profile.record_run(self.profile,self.run_elapsed,self.route_index,{bosses=self.run_bosses or 0})
         gui.set_text(self.title,"DEFEATED  /  TAP TO RESTART")
@@ -1050,7 +1092,16 @@ function on_input(self,action_id,action)
             end
             return true
         end
-        if action.y>self.h-62 and action.x>115 and action.x<290 then\n            local unlocked=run_modes.list(self.meta);local index=1\n            for i,id in ipairs(unlocked) do if id==self.run_difficulty then index=i end end\n            self.run_difficulty=unlocked[index%#unlocked+1];self.profile.meta.selected_difficulty=self.run_difficulty\n            self.route.endless=self.run_difficulty=="endless";self.difficulty_scale=run_modes.scale(self.run_difficulty,self.route_index-1)\n            gui.set_text(self.difficulty_label,"СЛОЖНОСТЬ: "..run_modes.get(self.run_difficulty).name);persist_profile(self);return true\n        end\n        if action.y>self.h-90 and action.x<125 then open_quest_npc(self,"archivist");return true end\n        if action.y>self.h-90 and action.x>=125 and action.x<245 then open_contracts(self);return true end\n        if action.x>self.w-125 and action.y>self.h-100 then
+        if action.y>self.h-62 and action.x>115 and action.x<290 then
+            local unlocked=run_modes.list(self.meta);local index=1
+            for i,id in ipairs(unlocked) do if id==self.run_difficulty then index=i end end
+            self.run_difficulty=unlocked[index%#unlocked+1];self.profile.meta.selected_difficulty=self.run_difficulty
+            self.route.endless=self.run_difficulty=="endless";self.difficulty_scale=run_modes.scale(self.run_difficulty,self.route_index-1)
+            gui.set_text(self.difficulty_label,"СЛОЖНОСТЬ: "..run_modes.get(self.run_difficulty).name);persist_profile(self);return true
+        end
+        if action.y>self.h-90 and action.x<125 then open_quest_npc(self,"archivist");return true end
+        if action.y>self.h-90 and action.x>=125 and action.x<245 then open_contracts(self);return true end
+        if action.x>self.w-125 and action.y>self.h-100 then
             set_lab_visible(self,true)
             refresh_lab(self)
             return true
