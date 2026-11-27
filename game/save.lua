@@ -1,0 +1,77 @@
+-- Версионируемый профиль кампании. Хранилище можно подменить в тестах.
+local M={}
+M.VERSION=1
+local function copy(value,depth)
+ if type(value)~="table" or (depth or 0)>8 then return value end
+ local out={}
+ for k,v in pairs(value) do
+  if type(k)=="string" or type(k)=="number" then out[k]=copy(v,(depth or 0)+1) end
+ end
+ return out
+end
+local function defaults()
+ return {version=M.VERSION,meta={total_runs=0,total_kills=0,total_xp=0,best_level=1,lab_points=0},evolution={materials={cinder=0,frost=0,storm=0,prism=0},genes={},synergies={},branches={},items={},crafted=0},unlocked={}}
+end
+local function valid_number(v,lo,hi)
+ return type(v)=="number" and v==v and v>=lo and v<=hi
+end
+local function normalize(data)
+ local p=defaults()
+ if type(data)~="table" then return p end
+ local meta=type(data.meta)=="table" and data.meta or {}
+ for _,k in ipairs({"total_runs","total_kills","total_xp","best_level","lab_points"}) do
+  local lo=k=="best_level" and 1 or 0
+  if valid_number(meta[k],lo,1000000000) then p.meta[k]=math.floor(meta[k]) end
+ end
+ local e=type(data.evolution)=="table" and data.evolution or {}
+ local mats=type(e.materials)=="table" and e.materials or {}
+ for _,k in ipairs({"cinder","frost","storm","prism"}) do
+  if valid_number(mats[k],0,1000000) then p.evolution.materials[k]=math.floor(mats[k]) end
+ end
+ for k,v in pairs(type(e.genes)=="table" and e.genes or {}) do
+  if type(k)=="string" and #k<=48 and valid_number(v,0,10000) then p.evolution.genes[k]=math.floor(v) end
+ end
+ for k,v in pairs(type(e.branches)=="table" and e.branches or {}) do
+  if type(k)=="string" and type(v)=="string" then p.evolution.branches[k]=v end
+ end
+ p.evolution.items={}
+ for i,item in ipairs(type(e.items)=="table" and e.items or {}) do
+  if i>100 then break end
+  if type(item)=="table" and type(item.id)=="string" and #item.id<=48 then
+   local copy_item={id=item.id}
+   if type(item.name)=="string" then copy_item.name=item.name end
+   if item.rarity=="rare" or item.rarity=="epic" or item.rarity=="legendary" then copy_item.rarity=item.rarity end
+   if valid_number(item.level,1,5) then copy_item.level=math.floor(item.level) else copy_item.level=1 end
+   for _,stat in ipairs({"damage","rate","hp","fire","ice","lightning"}) do
+    if valid_number(item[stat],0,10) then copy_item[stat]=item[stat] end
+   end
+   p.evolution.items[#p.evolution.items+1]=copy_item
+  end
+ end
+ if valid_number(e.crafted,0,1000000) then p.evolution.crafted=math.floor(e.crafted) end
+ p.unlocked=type(data.unlocked)=="table" and copy(data.unlocked) or {}
+ return p
+end
+function M.defaults() return defaults() end
+function M.normalize(data) return normalize(data) end
+function M.snapshot(profile)
+ return normalize(profile)
+end
+function M.load(storage)
+ storage=storage or sys
+ if not storage or type(storage.load)~="function" then return defaults(),"storage_unavailable" end
+ local ok,data=pcall(storage.load,"arcane_genome_profile")
+ if not ok then return defaults(),"load_failed" end
+ if data==nil then return defaults(),"new_profile" end
+ return normalize(data),"loaded"
+end
+function M.store(profile,storage)
+ storage=storage or sys
+ if not storage or type(storage.save)~="function" then return false,"storage_unavailable" end
+ local safe=normalize(profile)
+ local ok,result,err=pcall(storage.save,"arcane_genome_profile",safe)
+ if not ok or result==false then return false,err or result or "save_failed" end
+ return true
+end
+function M.copy(value) return copy(value) end
+return M
