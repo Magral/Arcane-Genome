@@ -441,7 +441,10 @@ local function enter_route_room(self,choice)
     end
     rebuild_room_geometry(self)
     recolor_biome(self)
-    if self.route_label then gui.set_text(self.route_label,"КОМНАТА "..index.."/"..#self.route..": "..self.route_room.name.." ["..self.route_room.biome.."]") end
+    if self.route_label then
+        local route_length=self.run_difficulty=="endless" and "∞" or tostring(#self.route)
+        gui.set_text(self.route_label,"КОМНАТА "..index.."/"..route_length..": "..self.route_room.name.." ["..self.route_room.biome.."]")
+    end
     for _,node in ipairs(self.route_choice_labels or {}) do gui.set_enabled(node,false) end
     persist_profile(self)
     return true
