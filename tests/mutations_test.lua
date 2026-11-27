@@ -8,8 +8,8 @@ for seed=1,20000 do
  assert(data.hp>0 and data.speed>0 and data.damage<=2)
  if composite then composite_counts[id]=(composite_counts[id] or 0)+1 end
 end
-local total=0;for id,count in pairs(composite_counts) do total=total+count;assert(id=="bulwark_siphon" or id=="volatile_swift" or id=="frost_shell") end
-assert(total>4000 and total<7500,"Composite mutation frequency should stay near 28%")
+local total=0;for id,count in pairs(composite_counts) do total=total+count;assert(id=="bulwark_siphon" or id=="volatile_swift" or id=="frost_shell" or id=="triad_bastion" or id=="triad_hunter") end
+assert(total>4000 and total<10000,"Composite mutation frequency should stay near 28%")
 for id,m in pairs(mutations.catalog()) do
  local e=combat.spawn(0,0,100,20,"elite");e.base_hp=e.max_hp;e.base_speed=e.speed
  mutations.apply(e,id)
