@@ -280,7 +280,7 @@ local function refresh_lab(self)
     gui.set_text(self.lab_research,"ОЧКИ "..self.meta.lab_points.."  |  СИЛА "..research.power.."/5 ("..tostring(laboratory.research_cost(self.profile,"power") or "MAX")..")  HP "..research.vitality.."/5 ("..tostring(laboratory.research_cost(self.profile,"vitality") or "MAX")..")  УДАЧА "..research.fortune.."/5 ("..tostring(laboratory.research_cost(self.profile,"fortune") or "MAX")..")\nСила: +4% урона/ур.  Живучесть: +5 HP/ур.  Удача: +0.2 к добыче/ур.")
 end
 local function refresh_gene_health(self)
-    local hp=evolution.gene_stats(self.evolution).hp
+    local hp=evolution.gene_stats(self.evolution).hp*evolution.item_stats(self.evolution).genesis
     local delta=hp-(self.gene_hp_bonus or 0)
     if delta~=0 then
         self.player_max_hp=math.max(1,self.player_max_hp+delta)
@@ -346,7 +346,7 @@ function init(self)
     self.meta.boss_kills=self.meta.boss_kills or 0
     self.meta.biomes_seen=self.meta.biomes_seen or {}
     self.meta.biomes_seen[self.biome]=true
-    self.gene_hp_bonus=evolution.gene_stats(self.evolution).hp
+    self.gene_hp_bonus=evolution.gene_stats(self.evolution).hp*evolution.item_stats(self.evolution).genesis
     self.player_max_hp=100+(self.meta.research.vitality or 0)*5+self.gene_hp_bonus
     self.player_hp=self.player_max_hp
     self.meta.total_runs=self.meta.total_runs+1
@@ -471,8 +471,9 @@ function update(self,dt)
             local slow=effects.speed_multiplier(enemy)
             local old_speed=enemy.speed
             enemy.speed=enemy.base_speed or enemy.speed
-            local hit=enemy.kind=="boss" and boss_system.update(enemy,self.world.x,self.world.y,dt*slow) or combat.update_enemy(enemy,self.world.x,self.world.y,dt*slow)
-            enemy.speed=old_speed
+            local hit
+            if enemy.kind=="boss" then hit=boss_system.update(enemy,self.world.x,self.world.y,dt*slow)
+            else hit=combat.update_enemy(enemy,self.world.x,self.world.y,dt*slow);enemy.speed=old_speed end
             local status_damage=effects.update(enemy,dt)
             if status_damage>0 then combat.damage(enemy,status_damage*evolution.item_stats(self.evolution).burn) end
             if not enemy.alive then award_enemy(self,enemy) end
@@ -534,7 +535,7 @@ function update(self,dt)
         local gene_stats=evolution.gene_stats(self.evolution)
         local spell_element=({"fire","ice","lightning"})[current]
         local branch=evolution.branch_stats(spell_element,self.evolution.branches[spell_element])
-        self.cast_timer=self.element_stats[current].cooldown*self.progress.cooldown/(item_stats.rate or 1)/(gene_stats.rate or 1)/(branch and (branch.rate or 1) or 1)
+        self.cast_timer=self.element_stats[current].cooldown*self.progress.cooldown/(item_stats.rate or 1)/(1+((gene_stats.rate or 1)-1)*item_stats.genesis)/(branch and (branch.rate or 1) or 1)
         local target=nearest_enemy(self)
         if target then
             spawn_projectile(self,target)
@@ -597,7 +598,6 @@ function update(self,dt)
                 enemy.hp=enemy.max_hp;enemy.alive=true;enemy.respawn=nil;enemy.rewarded=nil;enemy.effects=nil
                 gui.set_enabled(enemy.node,true);gui.set_enabled(enemy.hp_bg,true);gui.set_enabled(enemy.hp_bar,true)
                 gui.set_color(enemy.node,enemy.kind=="elite" and c(0.95,0.65,0.2) or enemy.kind=="stalker" and c(0.9,0.3,0.28) or c(0.42,0.18,0.62))
-                biome_system.apply_enemy(enemy,self.biome)
             end
         end
     end
