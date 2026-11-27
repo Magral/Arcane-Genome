@@ -41,7 +41,7 @@ local function place_point(room,random,kind,occupied)
  end
  return nil
 end
-local function layout(seed,template,no_secret)
+local function layout(seed,template,no_secret,biome)
  local random=rng(seed);local room={width=W,height=H,cx=math.floor(W/2)+1,cy=math.floor(H/2)+1,grid={},obstacles={},doors={},points={},secret=nil,seed=seed}
  for y=1,H do room.grid[y]={};for x=1,W do room.grid[y][x]=(x==1 or y==1 or x==W or y==H) and 1 or 0 end end
  -- Central corridors and a guaranteed clear spawn-to-exit spine.
@@ -49,7 +49,7 @@ local function layout(seed,template,no_secret)
  for y=2,H-1 do carve(room,room.cx,y) end
  -- Deterministic obstacle clusters; never block the central cross.
  for y=2,H-1 do for x=2,W-1 do
-  if math.abs(x-room.cx)>2 and math.abs(y-room.cy)>1 and random()<0.16 then room.grid[y][x]=2 end
+  if math.abs(x-room.cx)>2 and math.abs(y-room.cy)>1 and (random()<0.09 or (biome=="verdant" and x%4==0 and y%3==0) or (biome=="ashen" and y%4==0 and x%3~=0) or (biome=="glacial" and x%4==0 and y%3~=0) or (biome=="storm" and (x+y)%5==0)) then room.grid[y][x]=2 end
  end end
  -- Ensure every floor region remains reachable; isolated pockets become walls.
  local seen=reachable(room,room.cx,room.cy)
@@ -86,7 +86,7 @@ local function layout(seed,template,no_secret)
   local secret=place_point(room,random,"secret",occupied)
   if secret then
    room.secret=secret;room.secret.discovered=false;room.secret.entered=false;room.secret.claimed=false
-   room.secret.chamber=layout((seed*48271+104729)%2147483647,template,true)
+   room.secret.chamber=layout((seed*48271+104729)%2147483647,template,true,biome)
   end
  end
  room.event_id=({"gene_surge","cache","ambush","healing_spring"})[math.floor(random()*4)+1]
@@ -97,7 +97,7 @@ end
 local function make_entry(template,index,seed,random)
  local biome=biomes[math.floor(random()*#biomes)+1]
  local room_seed=math.floor(random()*2147483646)+1
- local room=layout(room_seed,template)
+ local room=layout(room_seed,template,false,biome)
  local branches={}
  local first=math.floor(random()*#templates)+1
  local second=math.floor(random()*(#templates-1))+1
