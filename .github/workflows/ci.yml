@@ -1,9 +1,28 @@
-name: Проверки
-on: [push, pull_request]
+name: Проверки и сборка Defold
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
 jobs:
-  genome:
+  lua-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y lua5.1
-      - run: lua5.1 tests/genome_test.lua
+      - name: Установка Lua
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - name: Тест генератора
+        run: lua5.1 tests/genome_test.lua
+  defold-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Получение Bob
+        run: curl -fL https://github.com/defold/defold/releases/latest/download/bob.jar -o bob.jar
+      - name: Проверка сборки HTML5
+        run: java -jar bob.jar --platform js-web resolve build bundle
