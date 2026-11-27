@@ -30,7 +30,7 @@ function M.update_enemy(e,px,py,dt)
   e.attack_cooldown=e.kind=="elite" and 1.35 or e.kind=="stalker" and 0.65 or 0.9
   local damage=e.kind=="elite" and 2 or 1
   if e.mutation_damage then damage=damage*e.mutation_damage end
-  if e.mutation_id=="siphon" then e.hp=math.min(e.max_hp,e.hp+1.5) end
+  if e.mutation_traits and e.mutation_traits.siphon then e.hp=math.min(e.max_hp,e.hp+1.5) end
   return damage
  end
  return 0
@@ -38,7 +38,7 @@ end
 function M.damage(e,amount)
  if not e.alive then return false end
  local incoming=math.max(0,amount or 0)
- if e.mutation_id=="armored" then incoming=incoming*0.75 end
+ incoming=incoming*(1-(e.mutation_armor or (e.mutation_id=="armored" and 0.25 or 0)))
  e.hp=math.max(0,e.hp-incoming)
  if e.hp==0 then e.alive=false;return true end
  return false
