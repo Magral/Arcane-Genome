@@ -10,6 +10,9 @@ width = 720
 height = 1280
 high_dpi = 1
 
+[input]
+game_binding = /input/game.input_bindingc
+
 [android]
 package = com.magral.arcanegenome
 version_code = 1
