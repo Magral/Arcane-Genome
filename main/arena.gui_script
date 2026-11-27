@@ -539,7 +539,7 @@ local function award_enemy(self,enemy)
     local relic_stats=evolution.item_stats(self.evolution)
     local room_stats=dungeon.room_stats(self.route_room)
     local long_run=dungeon.long_run_scale(self.kills,self.progress.level)
-    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or enemy.kind=="boss" and 900 or 0),enemy.kind,(self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2+relic_stats.fortune+biome_system.reward_bonus(self.biome)+mutations.reward_bonus(enemy))*room_stats.reward*long_run.reward*(self.difficulty_scale and self.difficulty_scale.reward or 1))
+    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or enemy.kind=="boss" and 900 or 0),enemy.kind,(self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2+relic_stats.fortune+(self.legacy_bonus and self.legacy_bonus.fortune or 0)+biome_system.reward_bonus(self.biome)+mutations.reward_bonus(enemy))*room_stats.reward*long_run.reward*(self.difficulty_scale and self.difficulty_scale.reward or 1))
     contract_system.record(self.contracts,"kills",1)
     quest_system.record(self.quests,"kills",1)
     if enemy.kind=="elite" then contract_system.record(self.contracts,"elites",1) end
@@ -634,7 +634,7 @@ local function refresh_lab(self)
 end
 local function refresh_gene_health(self)
     local item_stats=evolution.item_stats(self.evolution)
-    local hp=evolution.gene_stats(self.evolution).hp*item_stats.genesis+item_stats.hp
+    local hp=evolution.gene_stats(self.evolution).hp*item_stats.genesis+item_stats.hp+(self.legacy_bonus and self.legacy_bonus.max_hp or 0)
     local delta=hp-(self.equipment_hp_bonus or 0)
     if delta~=0 then
         self.player_max_hp=math.max(1,self.player_max_hp+delta)
