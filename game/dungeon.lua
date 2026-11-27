@@ -90,6 +90,8 @@ local function layout(seed,template,no_secret,biome)
   end
  end
  room.event_id=({"gene_surge","cache","ambush","healing_spring","merchant","altar","wanderer"})[math.floor(random()*7)+1]
+ local hazard=place_point(room,random,"hazard",occupied)
+ if hazard then hazard.phase=random()*6;hazard.period=3;hazard.damage=5;room.hazard=hazard end
  room.event_seed=math.floor(random()*2147483646)+1
  room.width_units=(W-2)*TILE;room.height_units=(H-2)*TILE
  return room
@@ -213,6 +215,17 @@ function M.leave_secret(room)
 end
 function M.point_positions(room)
  local layout=room and (room.layout or room);return layout and layout.points or {}
+end
+function M.hazard_state(room,time)
+ local g=room and (room.layout or room);local h=g and g.hazard
+ if not h then return nil end
+ local phase=(time+h.phase)%h.period
+ return {x=h.x+math.sin(time*1.5+h.phase)*24,y=h.y,warning=phase<0.8,active=phase>=0.8 and phase<1.4,damage=h.damage}
+end
+function M.hazard_hit(room,time,x,y)
+ local h=M.hazard_state(room,time)
+ if h and h.active and (x-h.x)^2+(y-h.y)^2<32^2 then return h.damage end
+ return 0
 end
 function M.tile_size() return TILE end
 return M
