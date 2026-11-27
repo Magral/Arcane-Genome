@@ -472,7 +472,7 @@ local function create_boss_visual(self,enemy)
     for i=1,math.min(6,model.parts) do
         local accent=model.accent
         local node=circle(enemy.screen_pos or self.center,4+i%2,c(accent[1],accent[2],accent[3]))
-        enemy.visual_orbits[#enemy.visual_orbits+1]={node=node,angle=(i-1)*math.pi*2/4,phase=i*0.8}
+        enemy.visual_orbits[#enemy.visual_orbits+1]={node=node,angle=(i-1)*math.pi*2/math.min(6,model.parts),phase=i*0.8}
     end
     enemy.visual_timer=0
     -- The old atlas placeholder is reduced to a harmless hitbox-sized speck.
@@ -600,7 +600,7 @@ local function award_enemy(self,enemy)
     gui.set_enabled(enemy.hp_bar,false)
     if enemy.label then gui.set_enabled(enemy.label,false) end
     for _,part in ipairs(enemy.visual_pixels or {}) do gui.set_enabled(part.node,false) end
-    for _,part in ipairs(enemy.visual_orbits or {}) do gui.set_enabled(part.node,false) end\n    if enemy.visual_aura then gui.set_enabled(enemy.visual_aura,false) end
+    for _,part in ipairs(enemy.visual_orbits or {}) do gui.set_enabled(part.node,false) end\n    if enemy.visual_aura then gui.set_enabled(enemy.visual_aura,false) end\n    if enemy.visual_aura then gui.set_enabled(enemy.visual_aura,false) end
     spawn_particle(self,enemy.screen_pos.x,enemy.screen_pos.y,c(1,0.8,0.35),220)
 end
 local function set_lab_visible(self,visible)
@@ -1036,14 +1036,14 @@ function update(self,dt)
                 if enemy.hp_bar then gui.delete_node(enemy.hp_bar) end
                 if enemy.telegraph_node then gui.delete_node(enemy.telegraph_node) end
                 if enemy.telegraph_node_b then gui.delete_node(enemy.telegraph_node_b) end
-                if enemy.label then gui.delete_node(enemy.label) end
+                if enemy.label then gui.delete_node(enemy.label) end\n                if enemy.visual_aura then gui.delete_node(enemy.visual_aura) end\n                for _,part in ipairs(enemy.visual_pixels or {}) do gui.delete_node(part.node) end\n                for _,part in ipairs(enemy.visual_orbits or {}) do gui.delete_node(part.node) end
             elseif enemy.respawn<=0 then
                 enemy.x,enemy.y=dungeon.nearest_walkable(self.route_room,self.world.x+math.random(-240,240),self.world.y+math.random(130,260))
                 apply_enemy_modifiers(self,enemy,self.biome)
                 enemy.hp=enemy.max_hp;enemy.alive=true;enemy.respawn=nil;enemy.rewarded=nil;enemy.effects=nil
                 gui.set_enabled(enemy.node,true);gui.set_enabled(enemy.hp_bg,true);gui.set_enabled(enemy.hp_bar,true)
                 for _,part in ipairs(enemy.visual_pixels or {}) do gui.set_enabled(part.node,true) end
-                for _,part in ipairs(enemy.visual_orbits or {}) do gui.set_enabled(part.node,true) end
+                for _,part in ipairs(enemy.visual_orbits or {}) do gui.set_enabled(part.node,true) end\n                if enemy.visual_aura then gui.set_enabled(enemy.visual_aura,true) end
                 gui.set_color(enemy.node,enemy.mutation_color and c(enemy.mutation_color[1],enemy.mutation_color[2],enemy.mutation_color[3]) or enemy.kind=="elite" and c(0.95,0.65,0.2) or enemy.kind=="stalker" and c(0.9,0.3,0.28) or c(0.42,0.18,0.62))
             end
         end
