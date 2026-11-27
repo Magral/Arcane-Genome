@@ -28,9 +28,20 @@ function M.new(state)
   end
  end
  if out.active then
-  local valid=false
-  for _,branch in ipairs(chains[out.active].branches) do if branch.id==out.branch then valid=true end end
-  if out.stage==1 and not valid then out.active=nil;out.branch=nil;out.stage=0;out.progress={} end
+  local chain=chains[out.active]
+  local goal=chain.final.goal
+  if out.stage==1 then
+   local selected
+   for _,branch in ipairs(chain.branches) do if branch.id==out.branch then selected=branch;break end end
+   if not selected then out.active=nil;out.branch=nil;out.stage=0;out.progress={}
+   else goal=selected.goal end
+  end
+  if out.active then
+   for key,value in pairs(out.progress) do
+    local limit=goal[key]
+    if not limit then out.progress[key]=nil else out.progress[key]=math.min(limit,value) end
+   end
+  end
  end
  return out
 end
