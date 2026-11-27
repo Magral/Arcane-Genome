@@ -7,6 +7,8 @@ local loot = require "game.loot"
 local evolution = require "game.evolution"
 local save_profile = require "game.save"
 local laboratory = require "game.laboratory"
+local biome_system = require "game.biome"
+local boss_system = require "game.boss"
 local MOVE_SPEED = 230
 local MAX_PARTICLES = 72
 local TILE = 74
@@ -82,8 +84,8 @@ local function spawn_projectile(self, target)
     local halo = circle(start, 15, element.glow)
     self.projectiles[#self.projectiles + 1] = {
         node=node, halo=halo, pos=start, dir=aim/length,
-        speed=self.element_stats[self.element].speed, damage=self.element_stats[self.element].damage*self.progress.damage*(1+(self.meta.research.power or 0)*0.04)*item_stats.damage*gene_stats.damage*(item_stats[spell_element] or 1)*(gene_stats[spell_element] or 1)*(branch and branch.damage or 1)*synergy_damage*synergy_element,
-        life=1.7, target=target, element=self.element, chain_jumps=2+synergy_jumps+(branch and (branch.jumps or 0) or 0), branch=branch, hit_radius=22*(branch and (branch.radius or 1) or 1), synergy_slow=synergy_slow
+        speed=self.element_stats[self.element].speed, damage=self.element_stats[self.element].damage*self.progress.damage*(1+(self.meta.research.power or 0)*0.04)*item_stats.damage*(1+(gene_stats.damage-1)*item_stats.genesis)*(item_stats[spell_element] or 1)*(1+((gene_stats[spell_element] or 1)-1)*item_stats.genesis)*(branch and branch.damage or 1)*synergy_damage*synergy_element,
+        life=1.7, target=target, element=self.element, chain_jumps=2+item_stats.chain+synergy_jumps+(branch and (branch.jumps or 0) or 0), branch=branch, hit_radius=22*(branch and (branch.radius or 1) or 1), synergy_slow=synergy_slow
     }
     for i=1,5 do spawn_particle(self,start.x,start.y,element.glow,70) end
 end
@@ -104,7 +106,9 @@ local function make_arena(self)
             local wx, wy = x*TILE, y*TILE
             local sx = self.center.x + (wx-wy)*0.5 - self.world.x*0.5
             local sy = self.center.y + (wx+wy)*0.25 - self.world.y*0.25
-            local n = box(v(sx,sy),v(66,66),((x+y)%2==0) and c(0.075,0.085,0.15) or c(0.09,0.10,0.18),45)
+            local palette=self.biome_data
+            local floor=((x+y)%2==0) and palette.floor or palette.alt
+            local n = box(v(sx,sy),v(66,66),c(floor[1],floor[2],floor[3]),45)
             self.tiles[#self.tiles+1]={node=n,x=x,y=y}
         end
     end
@@ -112,8 +116,9 @@ local function make_arena(self)
     for i=1,14 do
         local a=i*math.pi*2/14
         local p=self.center+v(math.cos(a)*250,math.sin(a)*125)
-        local base=box(p,v(20,20),c(0.16,0.12,0.28),45)
-        local rune=circle(p+v(0,8),4,c(0.3,0.62,0.95,0.8))
+        local accent=self.biome_data.accent
+        local base=box(p,v(20,20),c(accent[1]*0.55,accent[2]*0.42,accent[3]*0.65),45)
+        local rune=circle(p+v(0,8),4,c(accent[1],accent[2],accent[3],0.85))
         self.decor[#self.decor+1]={base=base,rune=rune,x=math.cos(a)*250,y=math.sin(a)*125}
     end
 end
@@ -124,6 +129,7 @@ local function make_enemies(self)
         local y=120+(i%3)*58
         local kind=({"wisp","stalker","elite","wisp"})[i]
         local enemy=combat.spawn(x,y,kind=="elite" and 18 or 9,kind=="stalker" and 43 or kind=="elite" and 19 or 25,kind)
+        biome_system.apply_enemy(enemy,self.biome)
         local tint=kind=="stalker" and c(0.9,0.3,0.28) or kind=="elite" and c(0.95,0.65,0.2) or c(0.42,0.18,0.62)
         enemy.node=gui.new_box_node(self.center+v(x,y),kind=="elite" and v(58,58) or v(46,46))
         gui.set_texture(enemy.node,"enemies")
@@ -133,6 +139,46 @@ local function make_enemies(self)
         enemy.hp_bar=box(self.center+v(x,y+24),v(28,2),c(0.35,0.9,0.62))
         self.enemies[#self.enemies+1]=enemy
     end
+end
+local function recolor_biome(self)
+    self.biome_data=biome_system.get(self.biome)
+    for _,tile in ipairs(self.tiles) do
+        local palette=self.biome_data
+        local shade=((tile.x+tile.y)%2==0) and palette.floor or palette.alt
+        gui.set_color(tile.node,c(shade[1],shade[2],shade[3]))
+    end
+    for _,d in ipairs(self.decor) do
+        local accent=self.biome_data.accent
+        gui.set_color(d.base,c(accent[1]*0.55,accent[2]*0.42,accent[3]*0.65))
+        gui.set_color(d.rune,c(accent[1],accent[2],accent[3],0.85))
+    end
+    if self.biome_label then gui.set_text(self.biome_label,self.biome_data.name.."  /  "..self.biome_data.subtitle) end
+end
+local function shift_biome(self)
+    local next_biome=biome_system.roll(self.seed+self.kills*97,self.biome)
+    self.biome=next_biome.id
+    self.meta.biomes_seen[self.biome]=true
+    recolor_biome(self)
+    persist_profile(self)
+end
+local function spawn_boss(self)
+    local enemy=boss_system.spawn(self.seed+self.kills*313,self.progress.level,self.biome)
+    enemy.x=self.world.x+math.random(-170,170)
+    enemy.y=self.world.y+math.random(180,260)
+    biome_system.apply_enemy(enemy,self.biome)
+    enemy.node=gui.new_box_node(self.center+v(enemy.x-self.world.x*0.5,enemy.y-self.world.y*0.25),v(92,92))
+    gui.set_texture(enemy.node,"enemies")
+    gui.play_flipbook(enemy.node,hash("elite"))
+    local accent=self.biome_data.accent
+    gui.set_color(enemy.node,c(accent[1],accent[2],accent[3]))
+    enemy.hp_bg=box(self.center+v(enemy.x,enemy.y+48),v(70,5),c(0.12,0.04,0.12))
+    enemy.hp_bar=box(self.center+v(enemy.x,enemy.y+48),v(68,3),c(1,0.35,0.62))
+    enemy.label=gui.new_text_node(self.center+v(enemy.x,enemy.y+66),enemy.name)
+    gui.set_color(enemy.label,c(1,0.75,0.9))
+    self.enemies[#self.enemies+1]=enemy
+    self.boss_alive=true
+    self.last_evolution="ГЕНЕТИЧЕСКИЙ БОСС: "..enemy.name
+    if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
 end
 local function nearest_enemy(self)
     local best, distance=nil,math.huge
@@ -157,7 +203,8 @@ local function award_enemy(self,enemy)
     enemy.rewarded=true
     self.kills=self.kills+1
     self.pending_kills=self.pending_kills+1
-    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or 0),enemy.kind,self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2)
+    local relic_stats=evolution.item_stats(self.evolution)
+    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or enemy.kind=="boss" and 900 or 0),enemy.kind,self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2+relic_stats.fortune+biome_system.reward_bonus(self.biome))
     if progression.add_xp(self.progress,drop.xp) then
         for ci,choice in ipairs(progression.roll_choices(self.progress)) do
             gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\n"..choice.description)
@@ -170,10 +217,18 @@ local function award_enemy(self,enemy)
     local pickup_node=circle(pickup_pos,11,pickup_color)
     local pickup_core=box(pickup_pos+v(0,2),v(7,7),c(0.98,0.96,0.75),45)
     self.pickups[#self.pickups+1]={x=enemy.x,y=enemy.y,xp=drop.xp,materials=drop.materials,item=drop.item,node=pickup_node,core=pickup_core,phase=0}
-    enemy.respawn=2.5
+    if enemy.kind=="boss" then
+        self.meta.boss_kills=(self.meta.boss_kills or 0)+1
+        self.boss_alive=false
+        self.next_boss_kill=self.kills+24
+        enemy.respawn=4
+    else
+        enemy.respawn=2.5
+    end
     gui.set_enabled(enemy.node,false)
     gui.set_enabled(enemy.hp_bg,false)
     gui.set_enabled(enemy.hp_bar,false)
+    if enemy.label then gui.set_enabled(enemy.label,false) end
     spawn_particle(self,enemy.screen_pos.x,enemy.screen_pos.y,c(1,0.8,0.35),220)
 end
 local function set_lab_visible(self,visible)
@@ -275,6 +330,10 @@ function init(self)
     self.player_hit_cooldown=0
     self.seed=os.time()
     math.randomseed(self.seed)
+    self.biome=biome_system.roll(self.seed).id
+    self.biome_data=biome_system.get(self.biome)
+    self.next_boss_kill=12
+    self.boss_alive=false
     self.progress=progression.new(self.seed)
     self.profile=save_profile.load()
     self.evolution=self.profile.evolution
@@ -284,6 +343,9 @@ function init(self)
     evolution.activate_synergies(self.evolution,owned)
     self.meta=self.profile.meta
     self.meta.research=self.meta.research or {power=0,vitality=0,fortune=0}
+    self.meta.boss_kills=self.meta.boss_kills or 0
+    self.meta.biomes_seen=self.meta.biomes_seen or {}
+    self.meta.biomes_seen[self.biome]=true
     self.gene_hp_bonus=evolution.gene_stats(self.evolution).hp
     self.player_max_hp=100+(self.meta.research.vitality or 0)*5+self.gene_hp_bonus
     self.player_hp=self.player_max_hp
@@ -304,10 +366,13 @@ function init(self)
     self.pickups={}
     make_arena(self)
     make_enemies(self)
+    recolor_biome(self)
     build_mage(self)
     self.title=gui.new_text_node(v(18,h-26),"ARCANE GENOME  /  AUTOCAST")
     gui.set_color(self.title,c(0.72,0.82,1))
     self.element_label=gui.new_text_node(v(18,24),"FIRE  •  FROST  •  STORM")
+    self.biome_label=gui.new_text_node(v(w*0.5,h-48),self.biome_data.name.."  /  "..self.biome_data.subtitle)
+    gui.set_color(self.biome_label,c(self.biome_data.accent[1],self.biome_data.accent[2],self.biome_data.accent[3]))
     gui.set_color(self.element_label,c(0.55,0.72,1))
     self.health_label=gui.new_text_node(v(18,48),"HP 100 / 100")
     gui.set_color(self.health_label,c(0.45,0.95,0.68))
@@ -406,19 +471,20 @@ function update(self,dt)
             local slow=effects.speed_multiplier(enemy)
             local old_speed=enemy.speed
             enemy.speed=enemy.base_speed or enemy.speed
-            local hit=combat.update_enemy(enemy,self.world.x,self.world.y,dt*slow)
+            local hit=enemy.kind=="boss" and boss_system.update(enemy,self.world.x,self.world.y,dt*slow) or combat.update_enemy(enemy,self.world.x,self.world.y,dt*slow)
             enemy.speed=old_speed
             local status_damage=effects.update(enemy,dt)
-            if status_damage>0 then combat.damage(enemy,status_damage) end
+            if status_damage>0 then combat.damage(enemy,status_damage*evolution.item_stats(self.evolution).burn) end
             if not enemy.alive then award_enemy(self,enemy) end
             if enemy.effects and enemy.effects.burn then gui.set_color(enemy.node,c(1,0.32,0.08)) elseif enemy.effects and enemy.effects.freeze then gui.set_color(enemy.node,c(0.25,0.8,1)) elseif enemy.effects and enemy.effects.chain then gui.set_color(enemy.node,c(0.8,0.65,1)) end
             enemy.screen_pos=self.center+v(enemy.x-self.world.x*0.5,enemy.y-self.world.y*0.25)
             gui.set_position(enemy.node,enemy.screen_pos)
             gui.set_position(enemy.hp_bg,enemy.screen_pos+v(0,24))
-            gui.set_position(enemy.hp_bar,enemy.screen_pos+v(-15+(enemy.hp/enemy.max_hp)*15,24))
-            gui.set_size(enemy.hp_bar,v(30*(enemy.hp/enemy.max_hp),2))
+            gui.set_position(enemy.hp_bar,enemy.screen_pos+v(0,enemy.kind=="boss" and 48 or 24))
+            gui.set_size(enemy.hp_bar,v((enemy.kind=="boss" and 68 or 30)*(enemy.hp/enemy.max_hp),enemy.kind=="boss" and 3 or 2))
+            if enemy.label then gui.set_position(enemy.label,enemy.screen_pos+v(0,66)) end
             if hit>0 and self.player_hit_cooldown<=0 then
-                self.player_hp=math.max(0,self.player_hp-7*hit)
+                self.player_hp=math.max(0,self.player_hp-7*hit*(1-evolution.item_stats(self.evolution).ward))
                 self.player_hit_cooldown=0.45
                 gui.set_color(self.aura,c(1,0.18,0.2,0.45))
                 spawn_particle(self,self.center.x,self.center.y,c(1,0.2,0.25),90)
@@ -490,18 +556,18 @@ function update(self,dt)
         gui.set_position(p.node,p.pos)
         gui.set_position(p.halo,p.pos)
         if p.target.alive and p.target.screen_pos and vmath.length(p.pos-p.target.screen_pos)<(p.hit_radius or 22) then
-            local killed=combat.damage(p.target,p.damage)
+            local killed=combat.damage(p.target,p.damage*(p.target.kind=="boss" and boss_system.damage_multiplier(p.target) or 1))
             if p.branch and p.branch.heal then self.player_hp=math.min(self.player_max_hp,self.player_hp+p.branch.heal) end
             if p.element==1 then
                 effects.apply(p.target,"burn",1.5,3)
             elseif p.element==2 then
-                effects.apply(p.target,"freeze",nil,(p.branch and p.branch.slow or 1.4)*p.synergy_slow)
+                effects.apply(p.target,"freeze",nil,(p.branch and p.branch.slow or 1.4)*p.synergy_slow*evolution.item_stats(self.evolution).slow)
             else
                 effects.apply(p.target,"chain",2.5,0.2)
                 local chained=0
                 for _,other in ipairs(self.enemies) do
                     if other~=p.target and other.alive and chained<(p.chain_jumps or 2) and vmath.length(other.screen_pos-p.target.screen_pos)<105 then
-                        local chain_kill=combat.damage(other,p.damage*0.45)
+                        local chain_kill=combat.damage(other,p.damage*0.45*(p.target.kind=="boss" and boss_system.damage_multiplier(p.target) or 1))
                         effects.apply(other,"chain",1.5,0.2)
                         if chain_kill then award_enemy(self,other) end
                         chained=chained+1
@@ -518,16 +584,28 @@ function update(self,dt)
         end
     end
     for _,enemy in ipairs(self.enemies) do
-        if not enemy.alive then
+        if not enemy.alive and not enemy.retired then
             enemy.respawn=(enemy.respawn or 0)-dt
-            if enemy.respawn<=0 then
+            if enemy.respawn<=0 and enemy.kind=="boss" then
+                enemy.retired=true
+                if enemy.node then gui.delete_node(enemy.node) end
+                if enemy.hp_bg then gui.delete_node(enemy.hp_bg) end
+                if enemy.hp_bar then gui.delete_node(enemy.hp_bar) end
+                if enemy.label then gui.delete_node(enemy.label) end
+            elseif enemy.respawn<=0 then
                 enemy.x=self.world.x+math.random(-240,240);enemy.y=self.world.y+math.random(130,260)
                 enemy.hp=enemy.max_hp;enemy.alive=true;enemy.respawn=nil;enemy.rewarded=nil;enemy.effects=nil
                 gui.set_enabled(enemy.node,true);gui.set_enabled(enemy.hp_bg,true);gui.set_enabled(enemy.hp_bar,true)
                 gui.set_color(enemy.node,enemy.kind=="elite" and c(0.95,0.65,0.2) or enemy.kind=="stalker" and c(0.9,0.3,0.28) or c(0.42,0.18,0.62))
+                biome_system.apply_enemy(enemy,self.biome)
             end
         end
     end
+    if self.kills>=20 and self.kills%20==0 and self.last_biome_shift~=self.kills then
+        self.last_biome_shift=self.kills
+        shift_biome(self)
+    end
+    if self.kills>=self.next_boss_kill and not self.boss_alive then spawn_boss(self) end
     for i=#self.particles,1,-1 do
         local p=self.particles[i]
         p.life=p.life-dt
