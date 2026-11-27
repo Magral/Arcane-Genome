@@ -699,7 +699,8 @@ function init(self)
     self.progress=progression.new(self.seed)
     self.profile=save_profile.load()
     self.quests=quest_system.new(self.profile.quests)
-    self.contracts=self.profile.contracts and self.profile.contracts.list and self.profile.contracts.list or contract_system.generate(self.seed,3)
+    self.contracts=contract_system.normalize(self.profile.contracts and self.profile.contracts.list or nil)
+    if #self.contracts==0 then self.contracts=contract_system.generate(self.seed,3) end
     self.profile.contracts=self.contracts
     self.run_difficulty=self.profile.meta.selected_difficulty or "normal"
     if not run_modes.unlocked(self.profile.meta,self.run_difficulty) then self.run_difficulty="normal" end
