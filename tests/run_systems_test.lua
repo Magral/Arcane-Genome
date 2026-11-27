@@ -79,6 +79,13 @@ local hard=modes.scale("hard",0)
 local endless=modes.scale("endless",1000)
 assert(hard.hp>normal.hp and hard.damage>normal.damage and hard.reward>normal.reward)
 assert(endless.hp<=5 and endless.damage<=3 and endless.reward<=3)
+local previous={hp=0,damage=0,reward=0}
+for depth=0,1000 do
+ local value=modes.scale("endless",depth)
+ assert(value.hp>=previous.hp and value.damage>=previous.damage and value.reward>=previous.reward)
+ assert(value.hp<=5 and value.damage<=3 and value.reward<=3)
+ previous=value
+end
 
 -- Endless route continues beyond the original finite route while preserving branch choice.
 local route=dungeon.generate(901,2);route.endless=true
@@ -97,6 +104,13 @@ for index=1,100 do
  previous=marathon[index].id
 end
 assert(#marathon==100)
+local marathon_copy=dungeon.generate(777,8);marathon_copy.endless=true
+for index=2,100 do
+ local choice=(index%2)+1
+ local next_room,advanced=dungeon.advance(marathon_copy,index-1,choice)
+ assert(advanced and next_room==index)
+ assert(marathon_copy[index].id==marathon[index].id and marathon_copy[index].seed==marathon[index].seed)
+end
 
 -- Three two-piece equipment sets add their bonuses only when both pieces are owned.
 local e=evolution.new()
