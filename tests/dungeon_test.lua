@@ -42,8 +42,13 @@ for seed=1,300 do
   assert(not secret.discovered)
   assert(dungeon.reveal_secret(room,secret.x,secret.y,96))
   assert(secret.discovered)
-  assert(dungeon.claim_secret(room,secret.x,secret.y,32))
-  assert(not dungeon.claim_secret(room,secret.x,secret.y,32),"Secret reward is one-time")
+  local chamber,portal=dungeon.enter_secret(room,secret.x,secret.y,32)
+  assert(chamber and portal==secret and chamber.width==17 and #chamber.obstacles>0,"Secret must open its own physical chamber")
+  assert(chamber.secret==nil,"Secret chambers must not recursively spawn more secret rooms")
+  local secret_chest=dungeon.claim_point({layout=chamber},"chest",chamber.points[2].x,chamber.points[2].y,32)
+  assert(secret_chest and secret_chest.kind=="chest")
+  assert(dungeon.leave_secret(room),"Leaving the secret chamber must claim its one-time reward")
+  assert(not dungeon.leave_secret(room),"Secret chamber reward cannot be claimed twice")
  end
  local chest=dungeon.claim_point(room,"chest",room.layout.points[2].x,room.layout.points[2].y,32)
  assert(chest and chest.kind=="chest")
@@ -63,4 +68,4 @@ for kills=0,10000,25 do
  assert(scale.speed>=1 and scale.speed<=1.28 and scale.reward>=1 and scale.reward<=1.35)
 end
 local last,advanced=dungeon.advance(a,8,1);assert(not advanced and last==8)
-print("OK: 2400 deterministic physical rooms, connected floor plans, collisions, branch choice, secrets, chests, events and long-run scaling")
+print("OK: 2400 deterministic physical rooms, connected floor plans, collisions, interactive branches, secret chambers, chests, events and long-run scaling")
