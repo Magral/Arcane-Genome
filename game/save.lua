@@ -85,7 +85,7 @@ function M.store(profile,storage)
  if not ok or result==false then return false,err or result or "save_failed" end
  return true
 end
-function M.record_run(profile,seconds,deepest_room)
+function M.record_run(profile,seconds,deepest_room,summary)
  local duration=math.max(0,math.floor(seconds or 0))
  profile.meta.best_run_seconds=math.max(profile.meta.best_run_seconds or 0,duration)
  profile.meta.deepest_room=math.max(profile.meta.deepest_room or 1,math.max(1,math.floor(deepest_room or 1)))
