@@ -66,6 +66,9 @@ function M.activate_synergies(state,owned)
  if owned.glacier and owned.prismatic then active[#active+1]={id="absolute_zero",name="Абсолютный ноль",slow=0.2,ice=0.15} end
  if owned.tempest and owned.prismatic then active[#active+1]={id="overload",name="Перегрузка",damage=0.1,jumps=1} end
  if owned.emberheart and owned.glacier and owned.tempest then active[#active+1]={id="trinity",name="Триединство",damage=0.18,rate=0.08} end
+ if owned.thermal_heart and owned.tempest then active[#active+1]={id="magma_storm",name="Магмовая буря",damage=0.16,fire=0.12} end
+ if owned.crystal_aegis and owned.thunderfrost then active[#active+1]={id="polar_circuit",name="Полярный контур",damage=0.12,ice=0.12,jumps=1} end
+ if owned.phoenix_prism and owned.arcane_conduit then active[#active+1]={id="genesis_loop",name="Цикл генезиса",damage=0.2,rate=0.1} end
  state.synergies=active
  return active
 end
