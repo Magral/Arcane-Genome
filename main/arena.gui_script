@@ -384,6 +384,7 @@ local function enter_route_room(self,choice)
     self.secret_room_active=false
     self.biome=self.route_room.biome
     self.meta.biomes_seen[self.biome]=true
+    self.meta.deepest_room=math.max(self.meta.deepest_room or 1,index)
     self.world=v(0,0);self.target=v(0,0);self.route_choice_open=false
     for _,enemy in ipairs(self.enemies) do
         if enemy.kind~="boss" and enemy.alive then
@@ -789,9 +790,7 @@ function update(self,dt)
                 create_boss_telegraph(self,enemy)
                 if event and event.kind=="resolve" then create_boss_telegraph(self,enemy) end
             else hit=combat.update_enemy(enemy,self.world.x,self.world.y,dt*slow) end
-            if not dungeon.is_walkable(self.active_room or self.route_room,enemy.x,enemy.y,14) then
-                enemy.x,enemy.y=dungeon.move_dynamic(self.active_room or self.route_room,self.time,previous_x,previous_y,enemy.x-previous_x,enemy.y-previous_y,14)
-            end
+            enemy.x,enemy.y=dungeon.move_dynamic(self.active_room or self.route_room,self.time,previous_x,previous_y,enemy.x-previous_x,enemy.y-previous_y,14)
             hit=hit*(enemy.room_damage or 1)
             local status_damage,burn_damage,chain_damage=effects.update(enemy,dt)
             if status_damage>0 then
