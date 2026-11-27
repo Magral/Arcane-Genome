@@ -4,6 +4,7 @@ local genetics = require "game.genetics"
 local progression = require "game.progression"
 local effects = require "game.effects"
 local loot = require "game.loot"
+local evolution = require "game.evolution"
 local MOVE_SPEED = 230
 local MAX_PARTICLES = 72
 local TILE = 74
@@ -48,6 +49,9 @@ local ELEMENTS = {
 }
 local function spawn_projectile(self, target)
     local element = ELEMENTS[self.element]
+    local item_stats=evolution.item_stats(self.evolution)
+    local spell_element=({"fire","ice","lightning"})[self.element]
+    local branch=evolution.branch_stats(spell_element,self.evolution.branches[spell_element])
     local start = self.center + v(24, 8)
     local aim = target.screen_pos - start
     local length = vmath.length(aim)
@@ -63,7 +67,7 @@ local function spawn_projectile(self, target)
     local halo = circle(start, 15, element.glow)
     self.projectiles[#self.projectiles + 1] = {
         node=node, halo=halo, pos=start, dir=aim/length,
-        speed=self.element_stats[self.element].speed, damage=self.element_stats[self.element].damage*self.progress.damage,
+        speed=self.element_stats[self.element].speed, damage=self.element_stats[self.element].damage*self.progress.damage*item_stats.damage*(item_stats[spell_element] or 1)*(branch and branch.damage or 1),
         life=1.7, target=target, element=self.element
     }
     for i=1,5 do spawn_particle(self,start.x,start.y,element.glow,70) end
@@ -142,7 +146,7 @@ local function award_enemy(self,enemy)
     local pickup_color=drop.materials>0 and c(0.35,1,0.62) or c(1,0.78,0.25)
     local pickup_node=circle(pickup_pos,11,pickup_color)
     local pickup_core=box(pickup_pos+v(0,2),v(7,7),c(0.98,0.96,0.75),45)
-    self.pickups[#self.pickups+1]={x=enemy.x,y=enemy.y,xp=drop.xp,materials=drop.materials,node=pickup_node,core=pickup_core,phase=0}
+    self.pickups[#self.pickups+1]={x=enemy.x,y=enemy.y,xp=drop.xp,materials=drop.materials,item=drop.item,node=pickup_node,core=pickup_core,phase=0}
     enemy.respawn=2.5
     gui.set_enabled(enemy.node,false)
     gui.set_enabled(enemy.hp_bg,false)
@@ -166,6 +170,7 @@ function init(self)
     self.seed=os.time()
     math.randomseed(self.seed)
     self.progress=progression.new(self.seed)
+    self.evolution=evolution.new()
     self.kills=0
     self.element_stats={}
     self.mutations={}
@@ -199,6 +204,10 @@ function init(self)
     end
     self.status_label=gui.new_text_node(v(18,96),"")
     gui.set_color(self.status_label,c(0.75,0.85,1))
+    self.evolution_label=gui.new_text_node(v(w*0.5,22),"CRAFT | CROSSBREED | EVOLVE")
+    gui.set_color(self.evolution_label,c(0.55,0.95,0.82))
+    self.material_label=gui.new_text_node(v(w-160,50),"C 0  F 0  S 0  P 0")
+    gui.set_color(self.material_label,c(0.65,0.9,0.85))
 end
 function update(self,dt)
     self.time=self.time+dt
@@ -276,15 +285,16 @@ function update(self,dt)
                     gui.set_enabled(self.choice_labels[ci],true)
                 end
             end
-            progression.add_materials(self.progress,item.materials)
+            evolution.add_materials(self.evolution,item.materials)
+            if item.item then evolution.add_item(self.evolution,item.item) end
             gui.delete_node(item.node);gui.delete_node(item.core)
-            self.last_drop={xp=item.xp,materials=item.materials}
+            self.last_drop={xp=item.xp,materials=item.materials,item=item.item}
             table.remove(self.pickups,i)
         end
     end
-    if self.last_drop then
-        gui.set_text(self.status_label,"Добыча: +"..self.last_drop.xp.." XP  +"..self.last_drop.materials.." DNA")
-    end
+    local mats=self.evolution.materials
+    gui.set_text(self.material_label,"C "..mats.cinder.."  F "..mats.frost.."  S "..mats.storm.."  P "..mats.prism)
+    if self.last_drop then gui.set_text(self.status_label,"+"..self.last_drop.xp.." XP  "..(self.last_drop.item and self.last_drop.item.name or "геноматериалы")) end
     if self.player_hp<=0 then gui.set_text(self.title,"DEFEATED  /  TAP TO RESTART") end
     self.cast_timer=self.cast_timer-dt
     if self.cast_timer<=0 then
@@ -365,6 +375,39 @@ function on_input(self,action_id,action)
                 self.player_max_hp=player.max_hp
                 for i=1,3 do gui.set_text(self.choice_labels[i],"");gui.set_enabled(self.choice_labels[i],false) end
             end
+            return true
+        end
+        if action.y<130 then
+            local x=action.x
+            if x<self.w/3 then
+                for _,recipe in ipairs(evolution.recipe_list()) do
+                    local ok=evolution.craft(self.evolution,recipe.id)
+                    if ok then self.last_evolution="Создан ген: "..recipe.name;break end
+                end
+            elseif x<self.w*2/3 then
+                local genes={"emberheart","glacier","tempest","prismatic"}
+                local crafted=false
+                for i=1,#genes do
+                    for j=i+1,#genes do
+                        local result=evolution.crossbreed(self.evolution,genes[i],genes[j])
+                        if result then self.last_evolution="Скрещивание: "..result;crafted=true;break end
+                    end
+                    if crafted then break end
+                end
+            else
+                local elements={"fire","ice","lightning"}
+                local branches={fire={"inferno","soulflame"},ice={"permafrost","shatter"},lightning={"stormweb","thunderlord"}}
+                local element=elements[self.element]
+                local current=self.evolution.branches[element]
+                local list=branches[element]
+                local next_branch=(current==list[1] and list[2] or list[1])
+                evolution.evolve_spell(self.evolution,element,next_branch)
+                self.last_evolution="Эволюция: "..next_branch
+            end
+            local owned={}
+            for gene,count in pairs(self.evolution.genes) do owned[gene]=count>0 end
+            evolution.activate_synergies(self.evolution,owned)
+            gui.set_text(self.evolution_label,self.last_evolution or "CRAFT | CROSSBREED | EVOLVE")
             return true
         end
         self.target=v(action.x-self.center.x,action.y-self.center.y)
