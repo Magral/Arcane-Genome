@@ -717,6 +717,7 @@ function update(self,dt)
     if self.autosave_timer<=0 then persist_profile(self);self.autosave_timer=10 end
     if self.progress.choices then return end
     if self.lab_open then refresh_lab(self);return end
+    if self.service_open then return end
     if self.route_choice_open then return end
     local delta=self.target-self.world
     local distance=vmath.length(delta)
