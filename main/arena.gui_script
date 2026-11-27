@@ -294,12 +294,13 @@ local function refresh_lab(self)
     gui.set_text(self.lab_research,"ОЧКИ "..self.meta.lab_points.."  |  СИЛА "..research.power.."/5 ("..tostring(laboratory.research_cost(self.profile,"power") or "MAX")..")  HP "..research.vitality.."/5 ("..tostring(laboratory.research_cost(self.profile,"vitality") or "MAX")..")  УДАЧА "..research.fortune.."/5 ("..tostring(laboratory.research_cost(self.profile,"fortune") or "MAX")..")\nСила: +4% урона/ур.  Живучесть: +5 HP/ур.  Удача: +0.2 к добыче/ур.")
 end
 local function refresh_gene_health(self)
-    local hp=evolution.gene_stats(self.evolution).hp*evolution.item_stats(self.evolution).genesis
-    local delta=hp-(self.gene_hp_bonus or 0)
+    local item_stats=evolution.item_stats(self.evolution)
+    local hp=evolution.gene_stats(self.evolution).hp*item_stats.genesis+item_stats.hp
+    local delta=hp-(self.equipment_hp_bonus or 0)
     if delta~=0 then
         self.player_max_hp=math.max(1,self.player_max_hp+delta)
         self.player_hp=math.min(self.player_max_hp,self.player_hp+delta)
-        self.gene_hp_bonus=hp
+        self.equipment_hp_bonus=hp
     end
 end
 local function select_lab_gene(self,index)
@@ -360,8 +361,8 @@ function init(self)
     self.meta.boss_kills=self.meta.boss_kills or 0
     self.meta.biomes_seen=self.meta.biomes_seen or {}
     self.meta.biomes_seen[self.biome]=true
-    self.gene_hp_bonus=evolution.gene_stats(self.evolution).hp*evolution.item_stats(self.evolution).genesis
-    self.player_max_hp=100+(self.meta.research.vitality or 0)*5+self.gene_hp_bonus
+    self.equipment_hp_bonus=evolution.gene_stats(self.evolution).hp*evolution.item_stats(self.evolution).genesis+evolution.item_stats(self.evolution).hp
+    self.player_max_hp=100+(self.meta.research.vitality or 0)*5+self.equipment_hp_bonus
     self.player_hp=self.player_max_hp
     self.meta.total_runs=self.meta.total_runs+1
     self.pending_kills=0
@@ -523,7 +524,7 @@ function update(self,dt)
                 end
             end
             evolution.add_materials(self.evolution,item.materials)
-            if item.item then evolution.add_item(self.evolution,item.item);self.player_max_hp=self.player_max_hp+(item.item.hp or 0);self.player_hp=math.min(self.player_max_hp,self.player_hp+(item.item.hp or 0)) end
+            if item.item then evolution.add_item(self.evolution,item.item);refresh_gene_health(self) end
             save_profile.award_meta_xp(self.profile,item.xp)
             persist_profile(self)
             gui.delete_node(item.node);gui.delete_node(item.core)
@@ -639,11 +640,12 @@ function on_input(self,action_id,action)
                 elseif action.x<self.w*0.5 then
                     local ok,err=laboratory.upgrade_relic(self.evolution,self.selected_relic)
                     self.last_evolution=ok and "Реликвия улучшена" or (err=="max_level" and "Достигнут максимальный уровень" or "Не хватает материалов")
+                    if ok then refresh_gene_health(self) end
                     persist_profile(self)
                 elseif action.x<self.w*0.75 then
                     local ok,err=laboratory.salvage_relic(self.evolution,self.selected_relic)
                     self.last_evolution=ok and "Реликвия разобрана" or tostring(err)
-                    if ok then self.selected_relic=math.max(1,math.min(self.selected_relic,#self.evolution.items)) end
+                    if ok then self.selected_relic=math.max(1,math.min(self.selected_relic,#self.evolution.items));refresh_gene_health(self) end
                     persist_profile(self)
                 else
                     self.selected_relic=math.min(#self.evolution.items,self.selected_relic+1)
