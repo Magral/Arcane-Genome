@@ -1,0 +1,8 @@
+-- Камера следует за игроком с плавным сглаживанием.
+local PLAYER_URL = "/player"
+function update(self, dt)
+    local player = go.get_position(PLAYER_URL)
+    local current = go.get_position()
+    local alpha = math.min(1, dt * 6)
+    go.set_position(current + (player - current) * alpha)
+end
