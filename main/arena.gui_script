@@ -535,64 +535,53 @@ end
 function on_input(self,action_id,action)
     if action_id==hash("touch") and action.pressed then
         if self.lab_open then
-            if action.y<self.h*0.28 and action.x<self.w*0.25 then
-                self.lab_open=false
-                for _,node in ipairs({self.lab_panel,self.lab_title,self.lab_tree,self.lab_relic,self.lab_actions}) do gui.set_enabled(node,false) end
-                return true
-            elseif action.y<self.h*0.28 then
+            if action.y<self.h*0.20 then
                 if action.x<self.w*0.25 then
-                    -- close is handled above
+                    set_lab_visible(self,false)
                 elseif action.x<self.w*0.5 then
-                    if #self.evolution.items>0 then
-                        local ok,err=laboratory.upgrade_relic(self.evolution,self.selected_relic)
-                        self.last_evolution=ok and "Реликвия улучшена" or (err=="max_level" and "Максимальный уровень" or "Не хватает материалов")
-                    end
+                    local ok,err=laboratory.upgrade_relic(self.evolution,self.selected_relic)
+                    self.last_evolution=ok and "Реликвия улучшена" or (err=="max_level" and "Достигнут максимальный уровень" or "Не хватает материалов")
+                    persist_profile(self)
                 elseif action.x<self.w*0.75 then
-                    if #self.evolution.items>0 then
-                        local ok=laboratory.salvage_relic(self.evolution,self.selected_relic)
-                        if ok then self.selected_relic=math.max(1,math.min(self.selected_relic,#self.evolution.items)) end
-                    end
+                    local ok,err=laboratory.salvage_relic(self.evolution,self.selected_relic)
+                    self.last_evolution=ok and "Реликвия разобрана" or tostring(err)
+                    if ok then self.selected_relic=math.max(1,math.min(self.selected_relic,#self.evolution.items)) end
+                    persist_profile(self)
                 else
-                    local genes={}
-                    for gene,count in pairs(self.evolution.genes) do if count>0 then genes[#genes+1]=gene end end
-                    table.sort(genes)
-                    if #genes>0 then
-                        self.lab_gene_cursor=self.lab_gene_cursor%#genes+1
-                        local selected=genes[self.lab_gene_cursor]
-                        if self.lab_parent then
-                            local result,err=laboratory.crossbreed(self.evolution,self.lab_parent,selected)
-                            self.last_evolution=result and ("Гибрид: "..result) or ("Скрещивание: "..tostring(err))
-                            self.lab_parent=nil
-                        else
-                            self.lab_parent=selected
-                            self.last_evolution="Выбран ген: "..selected..". Нажмите BREED ещё раз"
-                        end
-                        local owned={}
-                        for gene,count in pairs(self.evolution.genes) do owned[gene]=count>0 end
-                        evolution.activate_synergies(self.evolution,owned)
-                    end
+                    self.selected_relic=math.min(#self.evolution.items,self.selected_relic+1)
                 end
-                persist_profile(self)
+                refresh_lab(self)
                 return true
-            elseif action.x<self.w*0.25 then
-                self.selected_relic=math.max(1,self.selected_relic-1);return true
-            elseif action.x>self.w*0.75 then
-                self.selected_relic=math.min(#self.evolution.items,self.selected_relic+1);return true
-            elseif action.x<self.w*0.5 then
-                local ok,err=laboratory.research(self.profile,"power")
-                self.last_evolution=ok and "Сила генома улучшена" or (err=="max_level" and "Максимум исследования" or "Недостаточно очков лаборатории")
-                persist_profile(self);return true
-            elseif action.x<=self.w*0.75 then
-                local ok,err=laboratory.research(self.profile,"vitality")
-                self.last_evolution=ok and "Живучесть улучшена" or (err=="max_level" and "Максимум исследования" or "Недостаточно очков лаборатории")
-                if ok then self.player_max_hp=self.player_max_hp+5;self.player_hp=self.player_hp+5 end
-                persist_profile(self);return true
+            elseif action.y<self.h*0.27 then
+                local index=math.min(3,math.floor(action.x/(self.w/3))+1)
+                local ids={"power","vitality","fortune"}
+                local id=ids[index]
+                local ok,err=laboratory.research(self.profile,id)
+                self.last_evolution=ok and ("Исследование улучшено: "..id) or (err=="max_level" and "Исследование достигло максимума" or "Недостаточно очков лаборатории")
+                if ok and id=="vitality" then self.player_max_hp=self.player_max_hp+5;self.player_hp=self.player_hp+5 end
+                persist_profile(self)
+                refresh_lab(self)
+                return true
+            elseif action.y<self.h*0.34 then
+                if action.x<self.w*0.5 then
+                    self.selected_relic=math.max(1,self.selected_relic-1)
+                else
+                    self.selected_relic=math.min(#self.evolution.items,self.selected_relic+1)
+                end
+                refresh_lab(self)
+                return true
+            elseif action.y>=self.h*0.47 and action.y<=self.h*0.76 then
+                local col=math.min(4,math.max(1,math.floor(action.x/(self.w/4))+1))
+                local row=math.min(4,math.max(1,math.floor((0.76-action.y/self.h)/0.07)+1))
+                select_lab_gene(self,(row-1)*4+col)
+                if self.last_evolution then gui.set_text(self.lab_tree,"ДЕРЕВО ГЕНОВ  |  "..self.last_evolution) end
+                return true
             end
             return true
         end
         if action.x>self.w-125 and action.y>self.h-100 then
-            self.lab_open=true
-            for _,node in ipairs({self.lab_panel,self.lab_title,self.lab_tree,self.lab_relic,self.lab_actions}) do gui.set_enabled(node,true) end
+            set_lab_visible(self,true)
+            refresh_lab(self)
             return true
         end
         if self.progress.choices then
