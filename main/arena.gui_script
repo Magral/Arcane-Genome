@@ -47,7 +47,14 @@ local function spawn_projectile(self, target)
     local aim = target.pos - start
     local length = vmath.length(aim)
     if length < 1 then return end
-    local node = circle(start, 8, element.color)
+    local node
+    if self.element == 2 then
+        node = box(start, v(13,13), element.color, 45)
+    elseif self.element == 3 then
+        node = box(start, v(5,22), element.color, 35)
+    else
+        node = circle(start, 9, element.color)
+    end
     local halo = circle(start, 15, element.glow)
     self.projectiles[#self.projectiles + 1] = {
         node=node, halo=halo, pos=start, dir=aim/length,
@@ -142,8 +149,8 @@ function update(self,dt)
     -- Изометрическая проекция с повторяющейся процедурной сеткой.
     for _,tile in ipairs(self.tiles) do
         local wx,wy=tile.x*TILE-self.world.x, tile.y*TILE-self.world.y
-        local sx=self.center.x+(wx-wy)*0.5
-        local sy=self.center.y+(wx+wy)*0.25
+        local sx=(wx-wy)*0.5
+        local sy=(wx+wy)*0.25
         local span_x=self.w+TILE*4
         local span_y=self.h+TILE*4
         sx=((sx+span_x*0.5)%span_x)-span_x*0.5+self.center.x
