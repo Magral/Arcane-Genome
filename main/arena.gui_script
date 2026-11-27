@@ -1,6 +1,7 @@
 local MOVE_SPEED = 250
 local MAX_PARTICLES = 28
 local function v(x, y) return vmath.vector3(x, y, 0) end
+local function c(r, g, b, a) return vmath.vector4(r, g, b, a or 1) end
 
 local function make_box(pos, size, color)
     local n = gui.new_box_node(pos, size)
@@ -30,7 +31,7 @@ function init(self)
         for x = -4, 4 do
             local px = self.center.x + x * 92
             local py = self.center.y + y * 92
-            local n = make_box(v(px, py), v(88, 88), v(0.075, 0.09, 0.15))
+            local n = make_box(v(px, py), v(88, 88), c(0.075, 0.09, 0.15))
             self.floor[#self.floor + 1] = {node=n, x=x, y=y}
         end
     end
@@ -38,17 +39,20 @@ function init(self)
     for i = 1, 8 do
         local a = i * math.pi / 4
         local p = self.center + v(math.cos(a) * 210, math.sin(a) * 210)
-        self.rune_rings[i] = make_circle(p, 5, v(0.25, 0.23, 0.55, 0.7))
+        self.rune_rings[i] = make_circle(p, 5, c(0.25, 0.23, 0.55, 0.7))
     end
-    self.shadow = make_circle(self.center + v(0, -18), 24, v(0.015, 0.02, 0.045, 0.8))
-    self.cloak = make_circle(self.center + v(0, -3), 22, v(0.22, 0.16, 0.42, 1))
-    self.body = make_circle(self.center + v(0, 3), 15, v(0.38, 0.28, 0.68, 1))
-    self.face = make_circle(self.center + v(0, 7), 9, v(0.95, 0.72, 0.57, 1))
-    self.hat = make_box(self.center + v(0, 23), v(28, 7), v(0.12, 0.09, 0.24, 1))
-    self.hat_tip = make_circle(self.center + v(0, 33), 7, v(0.32, 0.22, 0.58, 1))
-    self.orb = make_circle(self.center + v(25, 2), 7, v(0.35, 0.78, 1, 1))
-    self.aura = make_circle(self.center, 34, v(0.22, 0.55, 0.95, 0.12))
-    gui.set_color(self.aura, v(0.22, 0.55, 0.95, 0.18))
+    self.shadow = make_circle(self.center + v(0, -18), 24, c(0.015, 0.02, 0.045, 0.8))
+    self.cloak = make_circle(self.center + v(0, -3), 22, c(0.22, 0.16, 0.42, 1))
+    self.body = make_circle(self.center + v(0, 3), 15, c(0.38, 0.28, 0.68, 1))
+    self.face = make_circle(self.center + v(0, 7), 9, c(0.95, 0.72, 0.57, 1))
+    self.hat = make_box(self.center + v(0, 23), v(28, 7), c(0.12, 0.09, 0.24, 1))
+    self.hat_tip = make_circle(self.center + v(0, 33), 7, c(0.32, 0.22, 0.58, 1))
+    self.orb = make_circle(self.center + v(25, 2), 7, c(0.35, 0.78, 1, 1))
+    self.aura = make_circle(self.center, 34, c(0.22, 0.55, 0.95, 0.12))
+    gui.set_color(self.aura, c(0.22, 0.55, 0.95, 0.18))
+    self.title = gui.new_text_node(v(16, h - 28), "ARCANE GENOME")
+    gui.set_color(self.title, c(0.7, 0.78, 1, 1))
+    gui.set_font(self.title, "default")
     self.time = 0
     self.cast_timer = 0
 end
@@ -58,7 +62,7 @@ local function spawn_spark(self, x, y)
         local old = table.remove(self.particles, 1)
         gui.delete_node(old.node)
     end
-    local n = make_circle(v(x, y), math.random(3, 7), v(0.35, 0.8, 1, 1))
+    local n = make_circle(v(x, y), math.random(3, 7), c(0.35, 0.8, 1, 1))
     self.particles[#self.particles + 1] = {node=n, life=0.55, vx=math.random(-90,90), vy=math.random(-90,90)}
 end
 
