@@ -227,6 +227,8 @@ function M.item_upgrade_preview(state,index)
 end
 function M.item_stats(state)
  local out={damage=1,rate=1,hp=0,fire=1,ice=1,lightning=1,burn=1,slow=1,chain=0,ward=0,fortune=0,genesis=1}
+ local owned={}
+ for _,item in ipairs(state.items) do owned[item.id]=(owned[item.id] or 0)+1 end
  for _,item in ipairs(state.items) do
   local level=math.max(1,math.min(5,item.level or 1))
   local scale=1+0.08*(level-1)
@@ -243,7 +245,19 @@ function M.item_stats(state)
   out.fortune=out.fortune+(item.fortune or 0)
   out.genesis=out.genesis*(item.genesis or 1)
  end
+ -- Two-piece genetic sets grant additive bonuses; duplicates do not increase set power.
+ if owned.ash_crown and owned.ember_soul then out.damage=out.damage*1.08;out.fire=out.fire*1.12;out.hp=out.hp+12 end
+ if owned.frost_lens and owned.glacial_heart then out.damage=out.damage*1.07;out.ice=out.ice*1.14;out.ward=math.min(0.5,out.ward+0.04) end
+ if owned.storm_quill and owned.storm_circuit then out.damage=out.damage*1.08;out.lightning=out.lightning*1.14;out.chain=out.chain+1 end
  return out
+end
+function M.set_bonuses(state)
+ local ids={};for _,item in ipairs(state.items or {}) do ids[item.id]=true end
+ return {
+  pyre=ids.ash_crown and ids.ember_soul or false,
+  glacial=ids.frost_lens and ids.glacial_heart or false,
+  tempest=ids.storm_quill and ids.storm_circuit or false
+ }
 end
 function M.drop_materials(seed,kind)
  local random=rng(seed);local out={cinder=0,frost=0,storm=0,prism=0}
