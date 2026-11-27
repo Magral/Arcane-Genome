@@ -47,14 +47,24 @@ assert(item==nil or item.rarity=="rare" or item.rarity=="epic" or item.rarity=="
 assert(evolution.add_item(state,{id="test_relic",damage=0.1,fire=0.2}))
 local item_stats=evolution.item_stats(state)
 assert(item_stats.damage>1 and item_stats.fire>1)
+state.genes.emberheart=1
+local gene_stats=evolution.gene_stats(state)
+assert(gene_stats.damage>1 and gene_stats.fire>1,"Owned genes must provide their displayed combat bonuses")
 local deterministic_a=evolution.roll_item(1234,0)
 local deterministic_b=evolution.roll_item(1234,0)
 assert((deterministic_a==nil and deterministic_b==nil) or (deterministic_a and deterministic_b and deterministic_a.id==deterministic_b.id),"Relic generation must be deterministic")
 local totals={rare=0,epic=0,legendary=0}
+local lucky_totals={rare=0,epic=0,legendary=0}
 for seed=1,50000 do
  local drop=evolution.roll_item(seed,0)
  if drop then totals[drop.rarity]=totals[drop.rarity]+1 end
+ local lucky=evolution.roll_item(seed,5)
+ if lucky then lucky_totals[lucky.rarity]=lucky_totals[lucky.rarity]+1 end
 end
+assert(lucky_totals.rare>totals.rare and lucky_totals.epic>totals.epic and lucky_totals.legendary>totals.legendary,"Fortune must improve every relic rarity frequency")
+local capped=evolution.roll_item(987,99)
+local maxed=evolution.roll_item(987,5)
+assert((capped==nil and maxed==nil) or (capped and maxed and capped.id==maxed.id),"Fortune must clamp to the designed maximum")
 assert(totals.rare>totals.epic and totals.epic>totals.legendary,"Rarity frequencies must descend")
 assert(totals.rare>9000 and totals.rare<16000,"Rare relic rate outside balance envelope")
 assert(totals.epic>2500 and totals.epic<5000,"Epic relic rate outside balance envelope")
@@ -77,4 +87,4 @@ for seed=1,50000 do
  if drop.materials.cinder+drop.materials.frost+drop.materials.storm+drop.materials.prism>0 then material_drop_count=material_drop_count+1 end
 end
 assert(material_drop_count>7500 and material_drop_count<10500,"Common enemy material drop rate should remain near 18%")
-print("OK: crafting, six crossbreeds, seven synergies, spell branches, relic rarity and 150000 seeded balance samples")
+print("OK: crafting, gene stats, crossbreeds, synergies, spell branches, relic rarity and 200000 seeded balance samples")
