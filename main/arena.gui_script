@@ -513,7 +513,7 @@ end
 persist_profile=function(self)
     self.profile.evolution=save_profile.copy(self.evolution)
     self.profile.quests=save_profile.copy(self.quests)
-    self.profile.contracts=save_profile.copy(self.contracts)
+    self.profile.contracts={list=save_profile.copy(self.contracts)}
     self.profile.meta.best_level=math.max(self.profile.meta.best_level,self.progress.level)
     self.profile.meta.total_kills=self.profile.meta.total_kills+self.pending_kills
     self.pending_kills=0
@@ -686,7 +686,7 @@ function init(self)
     self.progress=progression.new(self.seed)
     self.profile=save_profile.load()
     self.quests=quest_system.new(self.profile.quests)
-    self.contracts=self.profile.contracts and self.profile.contracts.list and self.profile.contracts or contract_system.generate(self.seed,3)
+    self.contracts=self.profile.contracts and self.profile.contracts.list and self.profile.contracts.list or contract_system.generate(self.seed,3)
     self.profile.contracts=self.contracts
     self.run_difficulty=self.profile.meta.selected_difficulty or "normal"
     if not run_modes.unlocked(self.profile.meta,self.run_difficulty) then self.run_difficulty="normal" end
@@ -706,6 +706,7 @@ function init(self)
     self.equipment_hp_bonus=evolution.gene_stats(self.evolution).hp*evolution.item_stats(self.evolution).genesis+evolution.item_stats(self.evolution).hp+self.legacy_bonus.max_hp
     self.player_max_hp=100+(self.meta.research.vitality or 0)*5+self.equipment_hp_bonus
     self.player_hp=self.player_max_hp
+    self.progress.damage=self.progress.damage*self.legacy_bonus.damage
     self.meta.total_runs=self.meta.total_runs+1
     self.pending_kills=0
     self.kills=0
@@ -1030,12 +1031,53 @@ end
 function on_input(self,action_id,action)
     if action_id==hash("touch") and action.pressed then
         if self.service_open then
-            local materials=self.evolution.materials
             local choice=action.x<self.w/3 and 1 or action.x<self.w*2/3 and 2 or 3
             if choice==3 then
                 self.service_open=nil
                 gui.set_enabled(self.service_panel,false);gui.set_enabled(self.service_title,false);gui.set_enabled(self.service_actions,false)
-            elseif self.service_open=="merchant" then
+                return true
+            end
+            if self.service_open=="quest" then
+                if choice==2 then
+                    self.service_open=nil
+                    gui.set_enabled(self.service_panel,false);gui.set_enabled(self.service_title,false);gui.set_enabled(self.service_actions,false)
+                elseif not self.quests.active then
+                    local branches=self.quest_npc=="archivist" and {"relic_hunt","gene_study"} or {"biome_survey","predator"}
+                    local ok=quest_system.accept(self.quests,self.quest_npc,branches[choice])
+                    if ok then self.last_evolution="Принято задание: "..quest_system.current(self.quests).name;persist_profile(self);open_quest_npc(self,self.quest_npc) end
+                elseif quest_system.ready(self.quests) then
+                    local reward,status=quest_system.claim(self.quests)
+                    if reward then
+                        evolution.add_materials(self.evolution,reward)
+                        if reward.xp then save_profile.award_meta_xp(self.profile,reward.xp) end
+                        if reward.lab_points then self.profile.meta.lab_points=self.profile.meta.lab_points+reward.lab_points end
+                        self.last_evolution=status=="completed" and "Цепочка заданий завершена" or "Этап завершён: открыта следующая цель"
+                        persist_profile(self);open_quest_npc(self,self.quest_npc)
+                    end
+                else
+                    open_quest_npc(self,self.quest_npc)
+                end
+                return true
+            elseif self.service_open=="contracts" then
+                if choice==2 then
+                    self.service_open=nil
+                    gui.set_enabled(self.service_panel,false);gui.set_enabled(self.service_title,false);gui.set_enabled(self.service_actions,false)
+                else
+                    local reward=nil
+                    for _,contract in ipairs(self.contracts or {}) do
+                        if not self.contracts.claimed[contract.id] and contract_system.ready(self.contracts,contract) then reward=contract_system.claim(self.contracts,contract.id);break end
+                    end
+                    if reward then
+                        evolution.add_materials(self.evolution,reward)
+                        if reward.xp then save_profile.award_meta_xp(self.profile,reward.xp) end
+                        self.last_evolution="Контракт выполнен: награда получена"
+                    else self.last_evolution="Пока нет выполненных контрактов" end
+                    persist_profile(self);open_contracts(self)
+                end
+                return true
+            end
+            local materials=self.evolution.materials
+            if self.service_open=="merchant" then
                 if choice==1 and (materials.cinder or 0)>=6 then
                     materials.cinder=materials.cinder-6;evolution.add_materials(self.evolution,{prism=1})
                     self.last_evolution="Торговец: приобретена генетическая призма"
@@ -1142,6 +1184,7 @@ function on_input(self,action_id,action)
             elseif x<self.w*0.5 then
                 local recipe=recipes[self.recipe_index]
                 local ok=evolution.craft(self.evolution,recipe.id)
+                if ok then quest_system.record(self.quests,"genes",1) end
                 self.last_evolution=ok and ("Создан ген: "..recipe.name) or "Недостаточно геноматериалов"
                 persist_profile(self)
             elseif x<self.w*0.75 then
@@ -1151,7 +1194,7 @@ function on_input(self,action_id,action)
                     local result=evolution.crossbreed(self.evolution,recipe.a,recipe.b)
                     if result then self.last_evolution="Скрещивание: "..result;crafted=true;break end
                 end
-                if not crafted then self.last_evolution="Нет совместимых генов для скрещивания" else persist_profile(self) end
+                if not crafted then self.last_evolution="Нет совместимых генов для скрещивания" else quest_system.record(self.quests,"genes",1);persist_profile(self) end
             else
                 local elements={"fire","ice","lightning"}
                 local branches={fire={"inferno","soulflame"},ice={"permafrost","shatter"},lightning={"stormweb","thunderlord"}}
