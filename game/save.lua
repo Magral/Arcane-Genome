@@ -102,8 +102,9 @@ function M.record_run(profile,seconds,deepest_room,summary)
  local duration=math.max(0,math.floor(seconds or 0))
  profile.meta.best_run_seconds=math.max(profile.meta.best_run_seconds or 0,duration)
  profile.meta.deepest_room=math.max(profile.meta.deepest_room or 1,math.max(1,math.floor(deepest_room or 1)))
- if duration>=1800 then profile.meta.long_runs=(profile.meta.long_runs or 0)+1;return true end
- return false
+ if duration>=1800 then profile.meta.long_runs=(profile.meta.long_runs or 0)+1 end
+ local earned=legacy.complete(profile.meta,{seconds=duration,bosses=summary and summary.bosses or 0})
+ return duration>=1800,earned
 end
 function M.award_meta_xp(profile,amount)
  local meta=profile.meta
