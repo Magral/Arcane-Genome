@@ -155,6 +155,7 @@ local function recolor_biome(self)
         gui.set_color(d.rune,c(accent[1],accent[2],accent[3],0.85))
     end
     if self.biome_label then gui.set_text(self.biome_label,self.biome_data.name.."  /  "..self.biome_data.subtitle) end
+    if self.status_label then gui.set_text(self.status_label,"Новый биом: "..self.biome_data.name) end
 end
 local function shift_biome(self)
     local next_biome=biome_system.roll(self.seed+self.kills*97,self.biome)
@@ -282,7 +283,7 @@ local function refresh_lab(self)
         local preview,reason=laboratory.relic_preview(self.evolution,self.selected_relic)
         local cost=laboratory.relic_upgrade_cost(self.evolution,self.selected_relic)
         if preview then
-            gui.set_text(self.lab_relic,relic.name.."  "..string.upper(relic.rarity or "rare").."  LV "..(relic.level or 1).."/5\nУрон "..string.format("%.2f",preview.before.damage).." -> "..string.format("%.2f",preview.after.damage).."  Скорость "..string.format("%.2f",preview.before.rate).." -> "..string.format("%.2f",preview.after.rate).."  HP "..math.floor(preview.before.hp).." -> "..math.floor(preview.after.hp).."\nОгонь "..string.format("%.2f",preview.before.fire).." -> "..string.format("%.2f",preview.after.fire).."  Лёд "..string.format("%.2f",preview.before.ice).." -> "..string.format("%.2f",preview.after.ice).."  Молния "..string.format("%.2f",preview.before.lightning).." -> "..string.format("%.2f",preview.after.lightning).."\nЦена: C "..cost.cinder.." F "..cost.frost.." S "..cost.storm.." P "..cost.prism)
+            gui.set_text(self.lab_relic,relic.name.."  "..string.upper(relic.rarity or "rare").."  G"..(relic.generation or 1).."  LV "..(relic.level or 1).."/5\nУрон "..string.format("%.2f",preview.before.damage).." -> "..string.format("%.2f",preview.after.damage).."  Скорость "..string.format("%.2f",preview.before.rate).." -> "..string.format("%.2f",preview.after.rate).."  HP "..math.floor(preview.before.hp).." -> "..math.floor(preview.after.hp).."\nОгонь "..string.format("%.2f",preview.before.fire).." -> "..string.format("%.2f",preview.after.fire).."  Лёд "..string.format("%.2f",preview.before.ice).." -> "..string.format("%.2f",preview.after.ice).."  Молния "..string.format("%.2f",preview.before.lightning).." -> "..string.format("%.2f",preview.after.lightning).."\nЭффект: "..(relic.effect_name or "Базовый").." — "..(relic.description or "Без дополнительного свойства").."\nЦена: C "..cost.cinder.." F "..cost.frost.." S "..cost.storm.." P "..cost.prism)
         else
             gui.set_text(self.lab_relic,relic.name.."  LV "..(relic.level or 1).."/5  "..tostring(reason or "MAX"))
         end
