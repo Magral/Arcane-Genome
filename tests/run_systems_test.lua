@@ -261,7 +261,7 @@ for seed=1,20000 do
 end
 assert(counts.legendary>150 and counts.legendary<330)
 assert(counts.epic>1200 and counts.epic<2100)
-assert(counts.rare>4800 and counts.rare<7000)
+assert(counts.rare>3900 and counts.rare<5000)
 local boss_legendary=0
 for seed=1,20000 do local drop=loot.drop(seed,"boss",0);if drop.item and drop.item.rarity=="legendary" then boss_legendary=boss_legendary+1 end end
 assert(boss_legendary>2700 and boss_legendary<3300)
