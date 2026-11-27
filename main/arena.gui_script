@@ -145,7 +145,7 @@ local function make_enemies(self)
         enemy.base_hp=enemy.max_hp
         enemy.base_speed=enemy.speed
         if kind=="elite" then
-            local mutation_id,mutation=mutations.roll(self.seed+i*7919)
+            local mutation_id,mutation=mutations.roll_elite(self.seed+i*7919,self.route_index)
             enemy.mutation_id=mutation_id
             enemy.mutation_color=mutation.color
         end
@@ -167,6 +167,7 @@ local function recolor_biome(self)
         local shade=((tile.x+tile.y)%2==0) and palette.floor or palette.alt
         gui.set_color(tile.node,c(shade[1],shade[2],shade[3]))
     end
+    update_room_geometry(self)
     for _,d in ipairs(self.decor) do
         local accent=self.biome_data.accent
         gui.set_color(d.base,c(accent[1]*0.55,accent[2]*0.42,accent[3]*0.65))
@@ -207,6 +208,105 @@ local function create_boss_telegraph(self,enemy)
         gui.set_position(enemy.telegraph_node,pos)
         gui.set_size(enemy.telegraph_node,v(shape.radius*1.1,shape.radius*1.1))
     end
+end
+local function room_screen(self,x,y)
+    return self.center+v((x-self.world.x)*0.5-(y-self.world.y)*0.5,(x-self.world.x)*0.25+(y-self.world.y)*0.25)
+end
+local function rebuild_room_geometry(self)
+    for _,entry in ipairs(self.room_nodes or {}) do gui.delete_node(entry.node) end
+    self.room_nodes={}
+    local layout=self.route_room and self.route_room.layout
+    if not layout then return end
+    for _,obstacle in ipairs(layout.obstacles or {}) do
+        local node=box(room_screen(self,obstacle.x,obstacle.y),v(obstacle.w,obstacle.h),c(0.12,0.16,0.2))
+        self.room_nodes[#self.room_nodes+1]={node=node,x=obstacle.x,y=obstacle.y,kind="obstacle"}
+    end
+    for _,point in ipairs(dungeon.point_positions(self.route_room)) do
+        local tint=point.kind=="chest" and c(1,0.72,0.18) or point.kind=="event" and c(0.35,0.9,0.75) or c(0.8,0.55,1)
+        local node=box(room_screen(self,point.x,point.y),v(22,22),tint,45)
+        self.room_nodes[#self.room_nodes+1]={node=node,x=point.x,y=point.y,kind=point.kind,point=point}
+    end
+    local secret=layout.secret
+    if secret then
+        local node=circle(room_screen(self,secret.x,secret.y),10,c(0.85,0.45,1,0.22))
+        self.room_nodes[#self.room_nodes+1]={node=node,x=secret.x,y=secret.y,kind="secret",point=secret}
+    end
+end
+local function update_room_geometry(self)
+    for _,entry in ipairs(self.room_nodes or {}) do
+        gui.set_position(entry.node,room_screen(self,entry.x,entry.y))
+        if entry.kind=="secret" then gui.set_enabled(entry.node,entry.point.discovered and not entry.point.claimed) end
+        if entry.point then gui.set_enabled(entry.node,not entry.point.claimed and (entry.kind~="secret" or entry.point.discovered)) end
+    end
+end
+local function grant_room_reward(self,kind)
+    local mats={cinder=0,frost=0,storm=0,prism=0}
+    local room=self.route_room
+    if kind=="chest" then
+        mats.cinder=2;mats.frost=2;mats.storm=2;mats.prism=1+(room.index>=5 and 1 or 0)
+        self.last_evolution="Сундук: редкие геноматериалы и призма"
+    elseif kind=="secret" then
+        mats.prism=2;mats.cinder=1;mats.frost=1;mats.storm=1
+        self.last_evolution="Секретная камера: редкая генетическая призма"
+    elseif room.event_id=="healing_spring" then
+        self.player_hp=math.min(self.player_max_hp,self.player_hp+math.floor(self.player_max_hp*0.3))
+        mats.frost=2;self.last_evolution="Источник регенерации: восстановлено 30% здоровья"
+    elseif room.event_id=="gene_surge" then
+        mats.prism=1;mats.storm=3;self.last_evolution="Генетический всплеск: редкая призма"
+    elseif room.event_id=="ambush" then
+        mats.cinder=3;mats.prism=1;self.player_hp=math.max(1,self.player_hp-6)
+        self.last_evolution="Засада побеждена: добыты редкие материалы"
+    else
+        mats.cinder=2;mats.frost=2;mats.storm=2;mats.prism=1
+        self.last_evolution="Тайник биома: получены геноматериалы"
+    end
+    evolution.add_materials(self.evolution,mats)
+    persist_profile(self)
+    if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+end
+local function update_room_interactions(self)
+    if dungeon.reveal_secret(self.route_room,self.world.x,self.world.y,44) then
+        self.last_evolution="Обнаружен скрытый проход!"
+        if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+    end
+    for _,kind in ipairs({"chest","event"}) do
+        if dungeon.claim_point(self.route_room,kind,self.world.x,self.world.y,34) then grant_room_reward(self,kind) end
+    end
+    if dungeon.claim_secret(self.route_room,self.world.x,self.world.y,34) then grant_room_reward(self,"secret") end
+    update_room_geometry(self)
+end
+local function enter_route_room(self,choice)
+    local index,ok=dungeon.advance(self.route,self.route_index,choice)
+    if not ok then return false end
+    self.route_index=index
+    self.route_room=dungeon.current(self.route,index)
+    self.biome=self.route_room.biome
+    self.meta.biomes_seen[self.biome]=true
+    self.world=v(0,0);self.target=v(0,0);self.route_choice_open=false
+    for _,enemy in ipairs(self.enemies) do
+        if enemy.kind~="boss" and enemy.alive then
+            local ratio=enemy.max_hp>0 and enemy.hp/enemy.max_hp or 1
+            apply_enemy_modifiers(self,enemy,self.biome)
+            enemy.hp=math.max(1,enemy.max_hp*ratio)
+            enemy.x=math.random(-230,230);enemy.y=math.random(-170,170)
+        end
+    end
+    rebuild_room_geometry(self)
+    recolor_biome(self)
+    if self.route_label then gui.set_text(self.route_label,"КОМНАТА "..index.."/"..#self.route..": "..self.route_room.name.." ["..self.route_room.biome.."]") end
+    for _,node in ipairs(self.route_choice_labels or {}) do gui.set_enabled(node,false) end
+    persist_profile(self)
+    return true
+end
+local function open_route_choice(self)
+    if self.route_choice_open or self.route_index>=#self.route then return end
+    self.route_choice_open=true
+    local current=self.route_room
+    local ids=current.branches
+    local names={sanctuary="Святилище",nest="Гнездо",rift="Разлом",vault="Хранилище"}
+    gui.set_text(self.route_choice_labels[1],"1. "..(names[ids[1]] or ids[1]).."  /  "..biome_system.get(self.route[math.min(#self.route,self.route_index+1)].biome).name)
+    gui.set_text(self.route_choice_labels[2],"2. "..(names[ids[2]] or ids[2]).."  /  другой маршрут")
+    for _,node in ipairs(self.route_choice_labels) do gui.set_enabled(node,true) end
 end
 local function spawn_boss(self)
     local enemy=boss_system.spawn(self.seed+self.kills*313,self.progress.level,self.biome)
@@ -267,7 +367,7 @@ local function award_enemy(self,enemy)
     local pickup_node=circle(pickup_pos,11,pickup_color)
     local pickup_core=box(pickup_pos+v(0,2),v(7,7),c(0.98,0.96,0.75),45)
     self.pickups[#self.pickups+1]={x=enemy.x,y=enemy.y,xp=drop.xp,materials=drop.materials,item=drop.item,node=pickup_node,core=pickup_core,phase=0}
-    if enemy.kind=="elite" and enemy.mutation_id=="volatile" then
+    if enemy.kind=="elite" and mutations.has(enemy,"volatile") then
         local dx,dy=enemy.x-self.world.x,enemy.y-self.world.y
         if math.sqrt(dx*dx+dy*dy)<95 then self.player_hp=math.max(0,self.player_hp-5) end
     end
@@ -427,6 +527,7 @@ function init(self)
     self.pickups={}
     make_arena(self)
     make_enemies(self)
+    rebuild_room_geometry(self)
     recolor_biome(self)
     build_mage(self)
     self.title=gui.new_text_node(v(18,h-26),"ARCANE GENOME  /  AUTOCAST")
@@ -434,6 +535,8 @@ function init(self)
     self.element_label=gui.new_text_node(v(18,24),"FIRE  •  FROST  •  STORM")
     self.biome_label=gui.new_text_node(v(w*0.5,h-48),self.biome_data.name.."  /  "..self.biome_data.subtitle)
     self.route_label=gui.new_text_node(v(w*0.5,h-70),"КОМНАТА 1/8: "..self.route_room.name)
+    self.route_choice_labels={gui.new_text_node(v(w*0.27,h*0.38),""),gui.new_text_node(v(w*0.73,h*0.38),"")}
+    for _,node in ipairs(self.route_choice_labels) do gui.set_color(node,c(1,0.82,0.38));gui.set_enabled(node,false) end
     gui.set_color(self.biome_label,c(self.biome_data.accent[1],self.biome_data.accent[2],self.biome_data.accent[3]))
     gui.set_color(self.route_label,c(0.92,0.78,0.48))
     gui.set_color(self.element_label,c(0.55,0.72,1))
@@ -499,7 +602,12 @@ function update(self,dt)
     local delta=self.target-self.world
     local distance=vmath.length(delta)
     self.moving=distance>3
-    if self.moving then self.world=self.world+delta/distance*math.min(distance,MOVE_SPEED*dt) end
+    if self.moving then
+        local step=delta/distance*math.min(distance,MOVE_SPEED*dt)
+        self.world.x,self.world.y=dungeon.move(self.route_room,self.world.x,self.world.y,step.x,step.y,14)
+        if vmath.length(self.target-self.world)<3 then self.target=self.world end
+    end
+    update_room_interactions(self)
     -- Изометрическая проекция с повторяющейся процедурной сеткой.
     for _,tile in ipairs(self.tiles) do
         local wx,wy=tile.x*TILE-self.world.x, tile.y*TILE-self.world.y
@@ -674,19 +782,7 @@ function update(self,dt)
     end
     if self.kills>0 and self.kills%5==0 and self.last_route_kill~=self.kills and self.route_index<#self.route then
         self.last_route_kill=self.kills
-        self.route_index=dungeon.advance(self.route,self.route_index,(self.kills%2)+1)
-        self.route_room=dungeon.current(self.route,self.route_index)
-        self.biome=self.route_room.biome
-        self.meta.biomes_seen[self.biome]=true
-        for _,enemy in ipairs(self.enemies) do
-            if enemy.kind~="boss" and enemy.alive then
-                local ratio=enemy.max_hp>0 and enemy.hp/enemy.max_hp or 1
-                apply_enemy_modifiers(self,enemy,self.biome)
-                enemy.hp=math.max(1,enemy.max_hp*ratio)
-            end
-        end
-        recolor_biome(self)
-        if self.route_label then gui.set_text(self.route_label,"КОМНАТА "..self.route_index.."/"..#self.route..": "..self.route_room.name.."  ["..self.route_room.biome.."]") end
+        open_route_choice(self)
     end
     if self.kills>=self.next_biome_kill then
         self.next_biome_kill=self.next_biome_kill+20
@@ -702,6 +798,13 @@ function update(self,dt)
 end
 function on_input(self,action_id,action)
     if action_id==hash("touch") and action.pressed then
+        if self.route_choice_open then
+            if action.y>self.h*0.28 and action.y<self.h*0.5 then
+                enter_route_room(self,action.x<self.w*0.5 and 1 or 2)
+                return true
+            end
+            return true
+        end
         if self.lab_open then
             if action.y<self.h*0.20 then
                 if action.x<self.w*0.25 then
