@@ -40,6 +40,19 @@ function M.synergy_list(state)
  for gene,count in pairs(state.genes) do owned[gene]=count>0 end
  return evolution.activate_synergies(state,owned)
 end
+function M.research(profile,id)
+ local meta=profile.meta
+ meta.research=meta.research or {}
+ local level=meta.research[id] or 0
+ if level>=5 then return false,"max_level" end
+ local costs={power=2+level,vitality=2+level,fortune=3+level}
+ local cost=costs[id]
+ if not cost then return false,"unknown_research" end
+ if (meta.lab_points or 0)<cost then return false,"missing_points" end
+ meta.lab_points=meta.lab_points-cost
+ meta.research[id]=level+1
+ return true,level+1
+end
 function M.summary(state)
  local owned,genes=0,0
  for _,count in pairs(state.genes) do if count>0 then owned=owned+1;genes=genes+count end end
