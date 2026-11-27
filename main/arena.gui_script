@@ -125,7 +125,7 @@ local function make_arena(self)
         self.decor[#self.decor+1]={base=base,rune=rune,x=math.cos(a)*250,y=math.sin(a)*125}
     end
 end
-local function apply_enemy_modifiers(enemy,biome_id)
+local function apply_enemy_modifiers(self,enemy,biome_id)
     enemy.max_hp=enemy.base_hp or enemy.max_hp
     enemy.speed=enemy.base_speed or enemy.speed
     if enemy.mutation_id then mutations.apply(enemy,enemy.mutation_id) end
@@ -149,7 +149,7 @@ local function make_enemies(self)
             enemy.mutation_id=mutation_id
             enemy.mutation_color=mutation.color
         end
-        apply_enemy_modifiers(enemy,self.biome)
+        apply_enemy_modifiers(self,enemy,self.biome)
         local tint=kind=="stalker" and c(0.9,0.3,0.28) or kind=="elite" and c(0.95,0.65,0.2) or c(0.42,0.18,0.62)
         enemy.node=gui.new_box_node(self.center+v(x,y),kind=="elite" and v(58,58) or v(46,46))
         gui.set_texture(enemy.node,"enemies")
