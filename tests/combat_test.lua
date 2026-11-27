@@ -1,0 +1,16 @@
+local combat=require "game.combat"
+local genetics=require "game.genetics"
+local enemy=combat.spawn(100,0,5,20)
+local hit=combat.update_enemy(enemy,0,0,1)
+assert(enemy.x<100 and enemy.x>0,"Враг должен двигаться к игроку")
+assert(hit==0,"Контактная атака не должна срабатывать на дистанции")
+local contact=combat.spawn(20,0,5,20)
+assert(combat.update_enemy(contact,0,0,0.1)==1,"Враг должен атаковать в радиусе контакта")
+assert(combat.damage(contact,2)==false and contact.hp==3)
+assert(combat.damage(contact,3)==true and not contact.alive)
+local a=genetics.roll(12345,"fire")
+local b=genetics.roll(12345,"fire")
+assert(a.id==b.id,"Мутация должна быть детерминированной")
+local stats=genetics.apply({damage=10,cooldown=1,speed=100,radius=1},a)
+assert(stats.damage>0 and stats.cooldown>0 and stats.speed>0 and stats.radius>0)
+print("OK: enemy AI, contact damage, health and deterministic mutations")

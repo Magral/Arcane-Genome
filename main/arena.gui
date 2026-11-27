@@ -1,2 +1,6 @@
 script: "/main/arena.gui_script"
 adjust_reference: ADJUST_REFERENCE_PARENT
+textures {
+  name: "mage"
+  texture: "/assets/mage.atlas"
+}
