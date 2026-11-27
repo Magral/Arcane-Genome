@@ -6,10 +6,10 @@ function M.drop(seed,kind,bonus)
  s=s*16807%2147483647
  local r=s/2147483647
  local xp=kind=="boss" and 24 or kind=="elite" and 8 or kind=="stalker" and 5 or 3
- local chance=math.min(0.8,0.18+(bonus or 0)*0.08)
+ local chance=kind=="boss" and 1 or math.min(0.8,0.18+(bonus or 0)*0.08)
  local materials=evolution.drop_materials(seed+7919,kind)
  if r>=chance then materials={cinder=0,frost=0,storm=0,prism=0} end
- local item=evolution.roll_item(seed+104729,bonus or 0)
+ local item=kind=="boss" and evolution.roll_boss_item(seed+104729) or evolution.roll_item(seed+104729,bonus or 0)
  return {xp=xp,materials=materials,rare=item~=nil,item=item,roll=r}
 end
 return M
