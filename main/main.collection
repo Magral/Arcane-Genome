@@ -1,13 +1,7 @@
 name: "main"
 embedded_instances {
-  id: "player"
-  data: "components { id: \"controller\" component: \"/main/controller.script\" position { x: 0.0 y: 0.0 z: 0.0 } rotation { x: 0.0 y: 0.0 z: 0.0 w: 1.0 } }"
-  position { x: 0.0 y: 0.0 z: 0.0 }
-  rotation { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-}
-embedded_instances {
-  id: "camera"
-  data: "components { id: \"camera\" component: \"/builtins/camera.camera\" position { x: 0.0 y: 0.0 z: 0.0 } rotation { x: 0.0 y: 0.0 z: 0.0 w: 1.0 } } components { id: \"follow\" component: \"/main/camera.script\" position { x: 0.0 y: 0.0 z: 0.0 } rotation { x: 0.0 y: 0.0 z: 0.0 w: 1.0 } }"
+  id: "arena"
+  data: "components { id: \"arena\" component: \"/main/arena.gui\" position { x: 0.0 y: 0.0 z: 0.0 } rotation { x: 0.0 y: 0.0 z: 0.0 w: 1.0 } }"
   position { x: 0.0 y: 0.0 z: 0.0 }
   rotation { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
 }
