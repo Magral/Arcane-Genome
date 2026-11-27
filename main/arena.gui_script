@@ -176,6 +176,85 @@ local function award_enemy(self,enemy)
     gui.set_enabled(enemy.hp_bar,false)
     spawn_particle(self,enemy.screen_pos.x,enemy.screen_pos.y,c(1,0.8,0.35),220)
 end
+local function set_lab_visible(self,visible)
+    local nodes={self.lab_panel,self.lab_title,self.lab_tree,self.lab_card,self.lab_synergies,self.lab_relic,self.lab_research,self.lab_actions}
+    for _,node in ipairs(nodes) do gui.set_enabled(node,visible) end
+    for _,entry in ipairs(self.lab_gene_nodes or {}) do gui.set_enabled(entry.node,visible) end
+    self.lab_open=visible
+end
+local function refresh_lab(self)
+    for i,entry in ipairs(self.lab_gene_nodes or {}) do
+        local count=self.evolution.genes[entry.id] or 0
+        local info=evolution.gene_info(entry.id)
+        local generation=entry.generation==0 and "G0" or ("G"..entry.generation)
+        local mark=count>0 and (" x"..count) or " -"
+        local selected=self.lab_parent==entry.id and " >" or ""
+        gui.set_text(entry.node,generation.." "..(info and info.name or entry.id)..mark..selected)
+        gui.set_color(entry.node,count>0 and c(0.55,0.95,0.82) or c(0.45,0.48,0.6))
+    end
+    local selected=self.lab_selected_gene and laboratory.gene_card(self.lab_selected_gene,self.evolution.genes[self.lab_selected_gene] or 0)
+    if selected then
+        local st=selected.stats
+        gui.set_text(self.lab_card,selected.name.." ["..selected.element.."]  "..selected.description.."\nУрон +"..math.floor(st.damage*100).."%  Скорость +"..math.floor(st.rate*100).."%  HP +"..st.hp.."  Огонь +"..math.floor(st.fire*100).."%  Лёд +"..math.floor(st.ice*100).."%  Молния +"..math.floor(st.lightning*100).."%")
+    else
+        gui.set_text(self.lab_card,"Выбери ген в дереве. Первый выбранный ген станет родителем.")
+    end
+    local synergy_cards=laboratory.synergy_cards(self.evolution)
+    local synergy_lines={}
+    for i=1,math.min(3,#synergy_cards) do
+        local card=synergy_cards[i]
+        synergy_lines[#synergy_lines+1]=card.name..": "..card.description
+    end
+    gui.set_text(self.lab_synergies,#synergy_lines>0 and ("АКТИВНЫЕ СИНЕРГИИ\n"..table.concat(synergy_lines,"\n")) or "СИНЕРГИИ: пока не активированы")
+    local relic=self.evolution.items[self.selected_relic]
+    if relic then
+        local preview,reason=laboratory.relic_preview(self.evolution,self.selected_relic)
+        local cost=laboratory.relic_upgrade_cost(self.evolution,self.selected_relic)
+        if preview then
+            gui.set_text(self.lab_relic,relic.name.."  "..string.upper(relic.rarity or "rare").."  LV "..(relic.level or 1).."/5\nУрон "..string.format("%.2f",preview.before.damage).." -> "..string.format("%.2f",preview.after.damage).."  Скорость "..string.format("%.2f",preview.before.rate).." -> "..string.format("%.2f",preview.after.rate).."  HP "..math.floor(preview.before.hp).." -> "..math.floor(preview.after.hp).."\nЦена: C "..cost.cinder.." F "..cost.frost.." S "..cost.storm.." P "..cost.prism)
+        else
+            gui.set_text(self.lab_relic,relic.name.."  LV "..(relic.level or 1).."/5  "..tostring(reason or "MAX"))
+        end
+    else
+        gui.set_text(self.lab_relic,"Реликвии не найдены")
+    end
+    local research=self.meta.research
+    gui.set_text(self.lab_research,"ОЧКИ "..self.meta.lab_points.."  |  СИЛА "..research.power.."/5  ЖИВУЧЕСТЬ "..research.vitality.."/5  УДАЧА "..research.fortune.."/5\nСила: +4% урона/ур.  Живучесть: +5 HP/ур.  Удача: +0.5 к добыче/ур.")
+end
+local function refresh_gene_health(self)
+    local hp=evolution.gene_stats(self.evolution).hp
+    local delta=hp-(self.gene_hp_bonus or 0)
+    if delta~=0 then
+        self.player_max_hp=math.max(1,self.player_max_hp+delta)
+        self.player_hp=math.min(self.player_max_hp,self.player_hp+delta)
+        self.gene_hp_bonus=hp
+    end
+end
+local function select_lab_gene(self,index)
+    local entry=self.lab_gene_nodes[index]
+    if not entry then return end
+    self.lab_selected_gene=entry.id
+    local count=self.evolution.genes[entry.id] or 0
+    if count<1 then self.last_evolution="Ген пока не получен";return end
+    if not self.lab_parent then
+        self.lab_parent=entry.id
+        self.last_evolution="Первый родитель: "..entry.id..". Выбери совместимый ген."
+    else
+        local result,err=laboratory.crossbreed(self.evolution,self.lab_parent,entry.id)
+        if result then
+            self.last_evolution="Получен гибрид: "..result
+            self.lab_parent=nil
+            local owned={}
+            for gene,amount in pairs(self.evolution.genes) do owned[gene]=amount>0 end
+            evolution.activate_synergies(self.evolution,owned)
+            refresh_gene_health(self)
+            persist_profile(self)
+        else
+            self.last_evolution=err=="incompatible" and "Эти гены несовместимы" or (err=="parents_must_differ" and "Нужны два разных родителя" or "Недостаточно копий родительского гена")
+        end
+    end
+    refresh_lab(self)
+end
 function init(self)
     msg.post(".", "acquire_input_focus")
     local w,h=window.get_size()
