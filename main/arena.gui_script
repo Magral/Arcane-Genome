@@ -237,6 +237,7 @@ local function award_enemy(self,enemy)
         self.boss_alive=false
         self.next_boss_kill=self.kills+24
         enemy.respawn=4
+        persist_profile(self)
     else
         enemy.respawn=2.5
     end
@@ -349,6 +350,7 @@ function init(self)
     self.biome=biome_system.roll(self.seed).id
     self.biome_data=biome_system.get(self.biome)
     self.next_boss_kill=12
+    self.next_biome_kill=20
     self.boss_alive=false
     self.progress=progression.new(self.seed)
     self.profile=save_profile.load()
@@ -623,8 +625,8 @@ function update(self,dt)
             end
         end
     end
-    if self.kills>=20 and self.kills%20==0 and self.last_biome_shift~=self.kills then
-        self.last_biome_shift=self.kills
+    if self.kills>=self.next_biome_kill then
+        self.next_biome_kill=self.next_biome_kill+20
         shift_biome(self)
     end
     if self.kills>=self.next_boss_kill and not self.boss_alive then spawn_boss(self) end
