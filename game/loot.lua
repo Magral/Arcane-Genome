@@ -1,7 +1,7 @@
 local evolution=require "game.evolution"
 local M={}
 function M.drop(seed,kind,bonus)
- local s=math.floor(seed)%2147483647
+ local s=(math.floor(seed)*104729)%2147483647
  if s<=0 then s=s+2147483646 end
  s=s*16807%2147483647
  local r=s/2147483647
