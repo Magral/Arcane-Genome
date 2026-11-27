@@ -28,7 +28,10 @@ function M.update_enemy(e,px,py,dt)
  local range=e.kind=="elite" and 66 or 30
  if dist<range and e.attack_cooldown<=0 then
   e.attack_cooldown=e.kind=="elite" and 1.35 or e.kind=="stalker" and 0.65 or 0.9
-  return e.kind=="elite" and 2 or 1
+  local damage=e.kind=="elite" and 2 or 1
+  if e.mutation_damage then damage=damage*e.mutation_damage end
+  if e.mutation_id=="siphon" then e.hp=math.min(e.max_hp,e.hp+1.5) end
+  return damage
  end
  return 0
 end
