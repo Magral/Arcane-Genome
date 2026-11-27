@@ -128,7 +128,7 @@ function M.advance(route,index,choice)
  local next_index=index+1
  if not wanted or not template_by_id[wanted] then return index,false end
  -- The selected branch becomes the actual next room, not merely a label.
- if route[next_index].id~=wanted then
+ if not route[next_index] or route[next_index].id~=wanted then
   local seed=(current.seed*48271+choice*104729+index*7919)%2147483647
   if seed<=0 then seed=seed+2147483646 end
   local random=rng(seed)
