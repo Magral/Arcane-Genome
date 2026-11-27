@@ -1,0 +1,118 @@
+local MOVE_SPEED = 250
+local MAX_PARTICLES = 28
+local function v(x, y) return vmath.vector3(x, y, 0) end
+
+local function make_box(pos, size, color)
+    local n = gui.new_box_node(pos, size)
+    gui.set_color(n, color)
+    return n
+end
+
+local function make_circle(pos, radius, color)
+    local n = gui.new_pie_node(pos, v(radius * 2, radius * 2), 0, 360)
+    gui.set_color(n, color)
+    return n
+end
+
+function init(self)
+    msg.post(".", "acquire_input_focus")
+    local w, h = window.get_size()
+    self.w, self.h = w, h
+    self.center = v(w * 0.5, h * 0.5)
+    self.world = v(0, 0)
+    self.target = v(0, 0)
+    self.particles = {}
+    self.nodes = {}
+    -- Камера виртуальная: персонаж закреплён в центре экрана,
+    -- а координаты мира и арены смещаются относительно него.
+    self.floor = {}
+    for y = -5, 5 do
+        for x = -4, 4 do
+            local px = self.center.x + x * 92
+            local py = self.center.y + y * 92
+            local n = make_box(v(px, py), v(88, 88), v(0.075, 0.09, 0.15))
+            self.floor[#self.floor + 1] = {node=n, x=x, y=y}
+        end
+    end
+    self.rune_rings = {}
+    for i = 1, 8 do
+        local a = i * math.pi / 4
+        local p = self.center + v(math.cos(a) * 210, math.sin(a) * 210)
+        self.rune_rings[i] = make_circle(p, 5, v(0.25, 0.23, 0.55, 0.7))
+    end
+    self.shadow = make_circle(self.center + v(0, -18), 24, v(0.015, 0.02, 0.045, 0.8))
+    self.cloak = make_circle(self.center + v(0, -3), 22, v(0.22, 0.16, 0.42, 1))
+    self.body = make_circle(self.center + v(0, 3), 15, v(0.38, 0.28, 0.68, 1))
+    self.face = make_circle(self.center + v(0, 7), 9, v(0.95, 0.72, 0.57, 1))
+    self.hat = make_box(self.center + v(0, 23), v(28, 7), v(0.12, 0.09, 0.24, 1))
+    self.hat_tip = make_circle(self.center + v(0, 33), 7, v(0.32, 0.22, 0.58, 1))
+    self.orb = make_circle(self.center + v(25, 2), 7, v(0.35, 0.78, 1, 1))
+    self.aura = make_circle(self.center, 34, v(0.22, 0.55, 0.95, 0.12))
+    gui.set_color(self.aura, v(0.22, 0.55, 0.95, 0.18))
+    self.time = 0
+    self.cast_timer = 0
+end
+
+local function spawn_spark(self, x, y)
+    if #self.particles >= MAX_PARTICLES then
+        local old = table.remove(self.particles, 1)
+        gui.delete_node(old.node)
+    end
+    local n = make_circle(v(x, y), math.random(3, 7), v(0.35, 0.8, 1, 1))
+    self.particles[#self.particles + 1] = {node=n, life=0.55, vx=math.random(-90,90), vy=math.random(-90,90)}
+end
+
+function update(self, dt)
+    self.time = self.time + dt
+    local delta = self.target - self.world
+    local distance = vmath.length(delta)
+    if distance > 2 then
+        local step = math.min(distance, MOVE_SPEED * dt)
+        self.world = self.world + delta / distance * step
+    end
+    local camera = self.world
+    for _, tile in ipairs(self.floor) do
+        local px = self.center.x + tile.x * 92 - camera.x * 0.32
+        local py = self.center.y + tile.y * 92 - camera.y * 0.32
+        px = ((px + self.w * 0.5) % (self.w + 92)) - 46
+        py = ((py + self.h * 0.5) % (self.h + 92)) - 46
+        gui.set_position(tile.node, v(px, py))
+    end
+    local bob = math.sin(self.time * 5) * 2
+    gui.set_position(self.shadow, self.center + v(0, -18))
+    gui.set_position(self.cloak, self.center + v(0, -3 + bob))
+    gui.set_position(self.body, self.center + v(0, 3 + bob))
+    gui.set_position(self.face, self.center + v(0, 7 + bob))
+    gui.set_position(self.hat, self.center + v(0, 23 + bob))
+    gui.set_position(self.hat_tip, self.center + v(0, 33 + bob))
+    gui.set_position(self.orb, self.center + v(25 + math.sin(self.time * 4) * 3, 2 + bob + math.cos(self.time * 4) * 4))
+    gui.set_size(self.aura, v(68 + math.sin(self.time * 3) * 6, 68 + math.sin(self.time * 3) * 6))
+    self.cast_timer = self.cast_timer - dt
+    if self.cast_timer <= 0 then
+        self.cast_timer = 0.42
+        spawn_spark(self, self.center.x + 28, self.center.y + bob + 3)
+    end
+    for i = #self.particles, 1, -1 do
+        local p = self.particles[i]
+        p.life = p.life - dt
+        local pos = gui.get_position(p.node)
+        gui.set_position(p.node, pos + v(p.vx * dt, p.vy * dt))
+        if p.life <= 0 then
+            gui.delete_node(p.node)
+            table.remove(self.particles, i)
+        end
+    end
+end
+
+function on_input(self, action_id, action)
+    if action_id == hash("touch") then
+        if action.pressed or action.x then
+            self.target = v(action.x - self.center.x, action.y - self.center.y)
+        end
+        return true
+    end
+end
+
+function final(self)
+    msg.post(".", "release_input_focus")
+end
