@@ -8,6 +8,8 @@ local catalog={
  volatile_swift={name="Разрывной гонец",hp=0.82,speed=1.62,damage=1.92,loot=0.38,color={1,0.22,0.38},traits={volatile=true,swift=true}},
  frost_shell={name="Криопанцирь",hp=1.68,speed=0.86,damage=1.32,loot=0.32,color={0.38,0.82,1},armor=0.18,traits={armored=true,frost=true}}
 }
+catalog.triad_bastion={name="Триада бастиона",hp=1.85,speed=0.8,damage=1.55,loot=0.48,armor=0.2,color={0.9,0.5,0.8},traits={armored=true,siphon=true,volatile=true}}
+catalog.triad_hunter={name="Триада охотника",hp=1.2,speed=1.65,damage=1.95,loot=0.48,color={1,0.4,0.2},traits={swift=true,siphon=true,volatile=true}}
 local order={"armored","volatile","siphon","swift"}
 local composites={"bulwark_siphon","volatile_swift","frost_shell"}
 local function rng(seed)
@@ -22,6 +24,10 @@ function M.roll(seed)
 end
 function M.roll_elite(seed,depth)
  local random=rng(seed)
+ if (depth or 1)>=6 and random()<0.12 then
+  local id=random()<0.5 and "triad_bastion" or "triad_hunter"
+  return id,catalog[id],true
+ end
  if (depth or 1)>=4 and random()<0.28 then
   local id=composites[math.floor(random()*#composites)+1]
   return id,catalog[id],true
