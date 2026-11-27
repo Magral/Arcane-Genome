@@ -220,6 +220,16 @@ local function rebuild_room_geometry(self)
     self.room_nodes={}
     local layout=self.active_room and self.active_room.layout or (self.route_room and self.route_room.layout)
     if not layout then return end
+    for _,wall in ipairs(layout.walls or {}) do
+        local node=box(room_screen(self,wall.x,wall.y),v(58,30),c(0.16,0.2,0.27))
+        self.room_nodes[#self.room_nodes+1]={node=node,x=wall.x,y=wall.y,kind="wall"}
+    end
+    for _,door in ipairs(layout.doors or {}) do
+        local x=(door.x-layout.cx)*dungeon.tile_size()
+        local y=(door.y-layout.cy)*dungeon.tile_size()
+        local node=box(room_screen(self,x,y),v(48,18),c(0.35,0.72,0.86))
+        self.room_nodes[#self.room_nodes+1]={node=node,x=x,y=y,kind="door"}
+    end
     for _,obstacle in ipairs(layout.obstacles or {}) do
         local node=box(room_screen(self,obstacle.x,obstacle.y),v(obstacle.w,obstacle.h),c(0.12,0.16,0.2))
         self.room_nodes[#self.room_nodes+1]={node=node,x=obstacle.x,y=obstacle.y,kind="obstacle"}
@@ -258,7 +268,7 @@ local function grant_room_reward(self,kind)
         mats.prism=1;mats.storm=3;self.last_evolution="Генетический всплеск: редкая призма"
     elseif room.event_id=="ambush" then
         mats.cinder=3;mats.prism=1;self.player_hp=math.max(1,self.player_hp-6)
-        self.last_evolution="Засада побеждена: добыты редкие материалы"
+        self.last_evolution="Нестабильная ловушка: получены редкие материалы"
     else
         mats.cinder=2;mats.frost=2;mats.storm=2;mats.prism=1
         self.last_evolution="Тайник биома: получены геноматериалы"
