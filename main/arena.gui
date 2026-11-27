@@ -4,3 +4,7 @@ textures {
   name: "mage"
   texture: "/assets/mage.atlas"
 }
+textures {
+  name: "enemies"
+  texture: "/assets/enemies.atlas"
+}
