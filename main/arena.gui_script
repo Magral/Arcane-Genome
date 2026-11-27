@@ -1,122 +1,221 @@
-local MOVE_SPEED = 250
-local MAX_PARTICLES = 28
+-- Arcane Genome: изометрическая арена, пиксельный маг и автоатаки.
+local MOVE_SPEED = 230
+local MAX_PARTICLES = 72
+local TILE = 74
 local function v(x, y) return vmath.vector3(x, y, 0) end
 local function c(r, g, b, a) return vmath.vector4(r, g, b, a or 1) end
-
-local function make_box(pos, size, color)
+local function box(pos, size, color, angle)
     local n = gui.new_box_node(pos, size)
     gui.set_color(n, color)
+    if angle then gui.set_rotation(n, vmath.quat_rotation_z(math.rad(angle))) end
     return n
 end
-
-local function make_circle(pos, radius, color)
+local function circle(pos, radius, color)
     local n = gui.new_pie_node(pos, v(radius * 2, radius * 2), 0, 360)
     gui.set_color(n, color)
     return n
 end
-
-function init(self)
-    msg.post(".", "acquire_input_focus")
-    local w, h = window.get_size()
-    self.w, self.h = w, h
-    self.center = v(w * 0.5, h * 0.5)
-    self.world = v(0, 0)
-    self.target = v(0, 0)
-    self.particles = {}
-    self.nodes = {}
-    -- Камера виртуальная: персонаж закреплён в центре экрана,
-    -- а координаты мира и арены смещаются относительно него.
-    self.floor = {}
-    for y = -5, 5 do
-        for x = -4, 4 do
-            local px = self.center.x + x * 92
-            local py = self.center.y + y * 92
-            local n = make_box(v(px, py), v(88, 88), c(0.075, 0.09, 0.15))
-            self.floor[#self.floor + 1] = {node=n, x=x, y=y}
-        end
-    end
-    self.rune_rings = {}
-    for i = 1, 8 do
-        local a = i * math.pi / 4
-        local p = self.center + v(math.cos(a) * 210, math.sin(a) * 210)
-        self.rune_rings[i] = make_circle(p, 5, c(0.25, 0.23, 0.55, 0.7))
-    end
-    self.shadow = make_circle(self.center + v(0, -18), 24, c(0.015, 0.02, 0.045, 0.8))
-    self.cloak = make_circle(self.center + v(0, -3), 22, c(0.22, 0.16, 0.42, 1))
-    self.body = make_circle(self.center + v(0, 3), 15, c(0.38, 0.28, 0.68, 1))
-    self.face = make_circle(self.center + v(0, 7), 9, c(0.95, 0.72, 0.57, 1))
-    self.hat = make_box(self.center + v(0, 23), v(28, 7), c(0.12, 0.09, 0.24, 1))
-    self.hat_tip = make_circle(self.center + v(0, 33), 7, c(0.32, 0.22, 0.58, 1))
-    self.orb = make_circle(self.center + v(25, 2), 7, c(0.35, 0.78, 1, 1))
-    self.aura = make_circle(self.center, 34, c(0.22, 0.55, 0.95, 0.12))
-    gui.set_color(self.aura, c(0.22, 0.55, 0.95, 0.18))
-    self.title = gui.new_text_node(v(16, h - 28), "ARCANE GENOME")
-    gui.set_color(self.title, c(0.7, 0.78, 1, 1))
-    gui.set_font(self.title, "default")
-    self.time = 0
-    self.cast_timer = 0
+local function pixel(self, x, y, w, h, color)
+    local n = box(self.center + v(x, y), v(w, h), color)
+    self.sprite[#self.sprite + 1] = {node=n, x=x, y=y}
+    return n
 end
-
-local function spawn_spark(self, x, y)
+local function set_pixel(self, item, x, y)
+    gui.set_position(item.node, self.center + v(x, y))
+end
+local function spawn_particle(self, x, y, color, speed)
     if #self.particles >= MAX_PARTICLES then
         local old = table.remove(self.particles, 1)
         gui.delete_node(old.node)
     end
-    local n = make_circle(v(x, y), math.random(3, 7), c(0.35, 0.8, 1, 1))
-    self.particles[#self.particles + 1] = {node=n, life=0.55, vx=math.random(-90,90), vy=math.random(-90,90)}
+    local a = math.random() * math.pi * 2
+    local s = math.random(35, speed or 130)
+    local n = circle(v(x, y), math.random(2, 5), color)
+    self.particles[#self.particles + 1] = {
+        node=n, life=0.35 + math.random() * 0.45,
+        vx=math.cos(a)*s, vy=math.sin(a)*s
+    }
 end
-
-function update(self, dt)
-    self.time = self.time + dt
-    local delta = self.target - self.world
-    local distance = vmath.length(delta)
-    if distance > 2 then
-        local step = math.min(distance, MOVE_SPEED * dt)
-        self.world = self.world + delta / distance * step
-    end
-    local camera = self.world
-    for _, tile in ipairs(self.floor) do
-        local px = self.center.x + tile.x * 92 - camera.x * 0.32
-        local py = self.center.y + tile.y * 92 - camera.y * 0.32
-        px = ((px + self.w * 0.5) % (self.w + 92)) - 46
-        py = ((py + self.h * 0.5) % (self.h + 92)) - 46
-        gui.set_position(tile.node, v(px, py))
-    end
-    local bob = math.sin(self.time * 5) * 2
-    gui.set_position(self.shadow, self.center + v(0, -18))
-    gui.set_position(self.cloak, self.center + v(0, -3 + bob))
-    gui.set_position(self.body, self.center + v(0, 3 + bob))
-    gui.set_position(self.face, self.center + v(0, 7 + bob))
-    gui.set_position(self.hat, self.center + v(0, 23 + bob))
-    gui.set_position(self.hat_tip, self.center + v(0, 33 + bob))
-    gui.set_position(self.orb, self.center + v(25 + math.sin(self.time * 4) * 3, 2 + bob + math.cos(self.time * 4) * 4))
-    gui.set_size(self.aura, v(68 + math.sin(self.time * 3) * 6, 68 + math.sin(self.time * 3) * 6))
-    self.cast_timer = self.cast_timer - dt
-    if self.cast_timer <= 0 then
-        self.cast_timer = 0.42
-        spawn_spark(self, self.center.x + 28, self.center.y + bob + 3)
-    end
-    for i = #self.particles, 1, -1 do
-        local p = self.particles[i]
-        p.life = p.life - dt
-        local pos = gui.get_position(p.node)
-        gui.set_position(p.node, pos + v(p.vx * dt, p.vy * dt))
-        if p.life <= 0 then
-            gui.delete_node(p.node)
-            table.remove(self.particles, i)
+local ELEMENTS = {
+    {name="FIRE", color=c(1,0.28,0.06), glow=c(1,0.62,0.12,0.35), speed=390, damage=3},
+    {name="FROST", color=c(0.3,0.82,1), glow=c(0.42,0.9,1,0.35), speed=330, damage=4},
+    {name="STORM", color=c(0.78,0.55,1), glow=c(0.55,0.35,1,0.4), speed=520, damage=2}
+}
+local function spawn_projectile(self, target)
+    local element = ELEMENTS[self.element]
+    local start = self.center + v(24, 8)
+    local aim = target.pos - start
+    local length = vmath.length(aim)
+    if length < 1 then return end
+    local node = circle(start, 8, element.color)
+    local halo = circle(start, 15, element.glow)
+    self.projectiles[#self.projectiles + 1] = {
+        node=node, halo=halo, pos=start, dir=aim/length,
+        speed=element.speed, life=1.7, target=target, element=self.element
+    }
+    for i=1,5 do spawn_particle(self,start.x,start.y,element.glow,70) end
+end
+local function build_mage(self)
+    self.sprite = {}
+    self.shadow = circle(self.center + v(0,-31), 23, c(0.015,0.02,0.04,0.65))
+    self.aura = circle(self.center, 37, c(0.3,0.55,1,0.12))
+    -- Послойная пиксельная фигура: плащ, сапоги, руки, лицо и шляпа.
+    pixel(self,-13,-27,10,10,c(0.12,0.08,0.25))
+    pixel(self,  1,-27,10,10,c(0.12,0.08,0.25))
+    pixel(self,-17,-15,34,25,c(0.22,0.12,0.42))
+    pixel(self,-13,-10,26,17,c(0.32,0.18,0.58))
+    pixel(self,-20,-13,7,17,c(0.48,0.27,0.72))
+    pixel(self, 13,-13,7,17,c(0.48,0.27,0.72))
+    pixel(self,-10,  7,20,17,c(0.82,0.57,0.42))
+    pixel(self,-13,  4,26,7,c(0.95,0.72,0.54))
+    pixel(self,-11, 11,4,4,c(0.08,0.08,0.16))
+    pixel(self,  7, 11,4,4,c(0.08,0.08,0.16))
+    pixel(self,-17, 19,34,7,c(0.1,0.07,0.2))
+    pixel(self,-12, 27,24,7,c(0.28,0.18,0.48))
+    pixel(self, -7, 34,14,7,c(0.42,0.27,0.68))
+    pixel(self,-23, 25,46,7,c(0.08,0.06,0.16))
+    pixel(self, -8, 42,16,7,c(0.13,0.09,0.24))
+    pixel(self, -5, 49,10,6,c(0.42,0.28,0.68))
+    pixel(self, 18,  1,8,16,c(0.82,0.57,0.42))
+    pixel(self, 22,  7,7,7,c(0.95,0.72,0.54))
+    self.staff = pixel(self,29,-8,5,43,c(0.48,0.31,0.2))
+    self.staff_gem = circle(self.center + v(31,17), 7, c(0.45,0.82,1))
+end
+local function make_arena(self)
+    self.tiles = {}
+    local cols = math.ceil(self.w / TILE) + 5
+    local rows = math.ceil(self.h / TILE) + 5
+    for y=-rows,rows do
+        for x=-cols,cols do
+            local wx, wy = x*TILE, y*TILE
+            local sx = self.center.x + (wx-wy)*0.5 - self.world.x*0.5
+            local sy = self.center.y + (wx+wy)*0.25 - self.world.y*0.25
+            local n = box(v(sx,sy),v(66,66),((x+y)%2==0) and c(0.075,0.085,0.15) or c(0.09,0.10,0.18),45)
+            self.tiles[#self.tiles+1]={node=n,x=x,y=y}
         end
     end
+    self.decor = {}
+    for i=1,14 do
+        local a=i*math.pi*2/14
+        local p=self.center+v(math.cos(a)*250,math.sin(a)*125)
+        local base=box(p,v(20,20),c(0.16,0.12,0.28),45)
+        local rune=circle(p+v(0,8),4,c(0.3,0.62,0.95,0.8))
+        self.decor[#self.decor+1]={base=base,rune=rune,x=math.cos(a)*250,y=math.sin(a)*125}
+    end
 end
-
-function on_input(self, action_id, action)
-    if action_id == hash("touch") then
-        if action.pressed or action.x then
-            self.target = v(action.x - self.center.x, action.y - self.center.y)
+local function make_targets(self)
+    self.targets={}
+    for i=1,3 do
+        local p=self.center+v((i-2)*155,145+((i%2)*45))
+        local ring=circle(p,20,c(0.35,0.22,0.58,0.8))
+        local core=box(p,v(18,18),c(0.22,0.17,0.34),45)
+        self.targets[#self.targets+1]={pos=p,ring=ring,core=core,hp=12,max_hp=12,phase=i*1.9}
+    end
+end
+function init(self)
+    msg.post(".", "acquire_input_focus")
+    local w,h=window.get_size()
+    self.w,self.h=w,h
+    self.center=v(w*0.5,h*0.5)
+    self.world=v(0,0)
+    self.target=v(0,0)
+    self.moving=false
+    self.time=0
+    self.cast_timer=0.35
+    self.element=1
+    self.particles={}
+    self.projectiles={}
+    make_arena(self)
+    make_targets(self)
+    build_mage(self)
+    self.title=gui.new_text_node(v(18,h-26),"ARCANE GENOME  /  AUTOCAST")
+    gui.set_color(self.title,c(0.72,0.82,1))
+    self.element_label=gui.new_text_node(v(18,24),"FIRE  •  FROST  •  STORM")
+    gui.set_color(self.element_label,c(0.55,0.72,1))
+end
+function update(self,dt)
+    self.time=self.time+dt
+    local delta=self.target-self.world
+    local distance=vmath.length(delta)
+    self.moving=distance>3
+    if self.moving then self.world=self.world+delta/distance*math.min(distance,MOVE_SPEED*dt) end
+    -- Изометрическая проекция с повторяющейся процедурной сеткой.
+    for _,tile in ipairs(self.tiles) do
+        local wx,wy=tile.x*TILE-self.world.x, tile.y*TILE-self.world.y
+        local sx=self.center.x+(wx-wy)*0.5
+        local sy=self.center.y+(wx+wy)*0.25
+        local span_x=self.w+TILE*4
+        local span_y=self.h+TILE*4
+        sx=((sx+span_x*0.5)%span_x)-span_x*0.5+self.center.x
+        sy=((sy+span_y*0.5)%span_y)-span_y*0.5+self.center.y
+        gui.set_position(tile.node,v(sx,sy))
+    end
+    for _,d in ipairs(self.decor) do
+        local p=self.center+v(d.x-self.world.x*0.5,d.y-self.world.y*0.25)
+        gui.set_position(d.base,p)
+        gui.set_position(d.rune,p+v(0,8+math.sin(self.time*2+d.x)*2))
+    end
+    -- Персонаж остаётся в центре камеры; ноги/плащ меняют фазу шага.
+    local bob=self.moving and math.sin(self.time*13)*3 or math.sin(self.time*3)*1.5
+    gui.set_position(self.shadow,self.center+v(0,-31))
+    gui.set_position(self.aura,self.center)
+    gui.set_size(self.aura,v(72+math.sin(self.time*3)*7,72+math.sin(self.time*3)*7))
+    for i,item in ipairs(self.sprite) do
+        local y=item.y+bob
+        if self.moving and (i==1 or i==2) then y=y+math.sin(self.time*13+(i*math.pi))*3 end
+        set_pixel(self,item,item.x,y)
+    end
+    gui.set_position(self.staff_gem,self.center+v(31,17+bob+math.sin(self.time*5)*3))
+    -- Манекены-цели дают немедленную обратную связь автоматическим атакам.
+    for _,t in ipairs(self.targets) do
+        local drift=v(math.sin(self.time*0.8+t.phase)*5,math.sin(self.time*1.5+t.phase)*4)
+        local p=t.pos+drift
+        gui.set_position(t.ring,p)
+        gui.set_position(t.core,p)
+        gui.set_color(t.core,c(0.2+((t.max_hp-t.hp)/t.max_hp)*0.65,0.16,0.35))
+    end
+    self.cast_timer=self.cast_timer-dt
+    if self.cast_timer<=0 then
+        self.cast_timer=0.72
+        local target=self.targets[1]
+        local best=math.huge
+        for _,t in ipairs(self.targets) do
+            if t.hp<=0 then t.hp=t.max_hp end
+            local d=vmath.length(t.pos-self.center)
+            if d<best then best=d;target=t end
         end
+        spawn_projectile(self,target)
+        self.element=self.element%#ELEMENTS+1
+    end
+    for i=#self.projectiles,1,-1 do
+        local p=self.projectiles[i]
+        p.life=p.life-dt
+        p.pos=p.pos+p.dir*p.speed*dt
+        gui.set_position(p.node,p.pos)
+        gui.set_position(p.halo,p.pos)
+        if vmath.length(p.pos-p.target.pos)<22 then
+            p.target.hp=p.target.hp-ELEMENTS[p.element].damage
+            for k=1,10 do spawn_particle(self,p.pos.x,p.pos.y,ELEMENTS[p.element].glow,180) end
+            gui.delete_node(p.node);gui.delete_node(p.halo)
+            table.remove(self.projectiles,i)
+        elseif p.life<=0 then
+            gui.delete_node(p.node);gui.delete_node(p.halo)
+            table.remove(self.projectiles,i)
+        end
+    end
+    for i=#self.particles,1,-1 do
+        local p=self.particles[i]
+        p.life=p.life-dt
+        gui.set_position(p.node,gui.get_position(p.node)+v(p.vx*dt,p.vy*dt))
+        if p.life<=0 then gui.delete_node(p.node);table.remove(self.particles,i) end
+    end
+end
+function on_input(self,action_id,action)
+    if action_id==hash("touch") and (action.pressed or action.x) then
+        self.target=v(action.x-self.center.x,action.y-self.center.y)
         return true
     end
 end
-
 function final(self)
-    msg.post(".", "release_input_focus")
+    msg.post(".","release_input_focus")
 end
