@@ -55,7 +55,13 @@ local function spawn_projectile(self, target)
     local synergy_damage=1
     local synergy_rate=1
     local synergy_jumps=0
-    for _,synergy in ipairs(self.evolution.synergies) do synergy_damage=synergy_damage*(1+(synergy.damage or 0));synergy_rate=synergy_rate*(1+(synergy.rate or 0));synergy_jumps=synergy_jumps+(synergy.jumps or 0) end
+    local synergy_element=1
+    for _,synergy in ipairs(self.evolution.synergies) do
+        synergy_damage=synergy_damage*(1+(synergy.damage or 0))
+        synergy_rate=synergy_rate*(1+(synergy.rate or 0))
+        synergy_jumps=synergy_jumps+(synergy.jumps or 0)
+        synergy_element=synergy_element*(1+(synergy[spell_element] or 0))
+    end
     local start = self.center + v(24, 8)
     local aim = target.screen_pos - start
     local length = vmath.length(aim)
@@ -71,7 +77,7 @@ local function spawn_projectile(self, target)
     local halo = circle(start, 15, element.glow)
     self.projectiles[#self.projectiles + 1] = {
         node=node, halo=halo, pos=start, dir=aim/length,
-        speed=self.element_stats[self.element].speed, damage=self.element_stats[self.element].damage*self.progress.damage*item_stats.damage*(item_stats[spell_element] or 1)*(branch and branch.damage or 1)*synergy_damage,
+        speed=self.element_stats[self.element].speed, damage=self.element_stats[self.element].damage*self.progress.damage*item_stats.damage*(item_stats[spell_element] or 1)*(branch and branch.damage or 1)*synergy_damage*synergy_element,
         life=1.7, target=target, element=self.element, chain_jumps=2+synergy_jumps+(branch and (branch.jumps or 0) or 0), branch=branch
     }
     for i=1,5 do spawn_particle(self,start.x,start.y,element.glow,70) end
@@ -147,7 +153,7 @@ local function award_enemy(self,enemy)
     end
     self.last_drop=drop
     local pickup_pos=enemy.screen_pos or self.center
-    local pickup_color=drop.materials>0 and c(0.35,1,0.62) or c(1,0.78,0.25)
+    local pickup_color=drop.item and (drop.item.rarity=="legendary" and c(1,0.72,0.16) or drop.item.rarity=="epic" and c(0.72,0.35,1) or c(0.25,0.75,1)) or ((drop.materials.cinder+drop.materials.frost+drop.materials.storm+drop.materials.prism)>0 and c(0.35,1,0.62) or c(1,0.78,0.25))
     local pickup_node=circle(pickup_pos,11,pickup_color)
     local pickup_core=box(pickup_pos+v(0,2),v(7,7),c(0.98,0.96,0.75),45)
     self.pickups[#self.pickups+1]={x=enemy.x,y=enemy.y,xp=drop.xp,materials=drop.materials,item=drop.item,node=pickup_node,core=pickup_core,phase=0}
@@ -208,7 +214,8 @@ function init(self)
     end
     self.status_label=gui.new_text_node(v(18,96),"")
     gui.set_color(self.status_label,c(0.75,0.85,1))
-    self.evolution_label=gui.new_text_node(v(w*0.5,22),"CRAFT | CROSSBREED | EVOLVE")
+    self.recipe_index=1
+    self.evolution_label=gui.new_text_node(v(w*0.5,22),"RECIPE | CRAFT | CROSS | EVOLVE")
     gui.set_color(self.evolution_label,c(0.55,0.95,0.82))
     self.material_label=gui.new_text_node(v(w-160,50),"C 0  F 0  S 0  P 0")
     gui.set_color(self.material_label,c(0.65,0.9,0.85))
@@ -388,12 +395,15 @@ function on_input(self,action_id,action)
         end
         if action.y<130 then
             local x=action.x
-            if x<self.w/3 then
-                for _,recipe in ipairs(evolution.recipe_list()) do
-                    local ok=evolution.craft(self.evolution,recipe.id)
-                    if ok then self.last_evolution="Создан ген: "..recipe.name;break end
-                end
-            elseif x<self.w*2/3 then
+            local recipes=evolution.recipe_list()
+            if x<self.w*0.25 then
+                self.recipe_index=self.recipe_index%#recipes+1
+                self.last_evolution="Рецепт: "..recipes[self.recipe_index].name
+            elseif x<self.w*0.5 then
+                local recipe=recipes[self.recipe_index]
+                local ok=evolution.craft(self.evolution,recipe.id)
+                self.last_evolution=ok and ("Создан ген: "..recipe.name) or "Недостаточно геноматериалов"
+            elseif x<self.w*0.75 then
                 local genes={"emberheart","glacier","tempest","prismatic"}
                 local crafted=false
                 for i=1,#genes do
@@ -403,6 +413,7 @@ function on_input(self,action_id,action)
                     end
                     if crafted then break end
                 end
+                if not crafted then self.last_evolution="Нет совместимых генов для скрещивания" end
             else
                 local elements={"fire","ice","lightning"}
                 local branches={fire={"inferno","soulflame"},ice={"permafrost","shatter"},lightning={"stormweb","thunderlord"}}
@@ -416,7 +427,7 @@ function on_input(self,action_id,action)
             local owned={}
             for gene,count in pairs(self.evolution.genes) do owned[gene]=count>0 end
             evolution.activate_synergies(self.evolution,owned)
-            gui.set_text(self.evolution_label,self.last_evolution or "CRAFT | CROSSBREED | EVOLVE")
+            gui.set_text(self.evolution_label,self.last_evolution or "RECIPE | CRAFT | CROSS | EVOLVE")
             return true
         end
         self.target=v(action.x-self.center.x,action.y-self.center.y)
