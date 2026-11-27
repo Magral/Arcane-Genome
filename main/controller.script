@@ -1,0 +1,6 @@
+local genome = require "game.genome"
+function init(self)
+    self.seed = os.time()
+    self.spell = genome.generate(self.seed)
+    print("Arcane Genome", self.seed, self.spell.element, self.spell.form)
+end
