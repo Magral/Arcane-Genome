@@ -27,11 +27,11 @@ local branches={
 local items={
  {id="ash_crown",name="Корона пепла",rarity="rare",damage=0.08,fire=0.12},
  {id="frost_lens",name="Линза вечной зимы",rarity="rare",damage=0.06,ice=0.13},
- {id="storm_quill",name="Перо грозы",rarity="epic",damage=0.10,lightning=0.15,rate=0.05},
+ {id="storm_quill",name="Перо грозы",rarity="epic",damage=0.08,lightning=0.15,rate=0.05},
  {id="genesis_core",name="Ядро генезиса",rarity="legendary",damage=0.2,hp=20,rate=0.1},
  {id="ember_soul",name="Душа первопламени",rarity="legendary",generation=2,damage=0.10,fire=0.14,burn=1.15,effect="burn",effect_name="Первопламя",description="Горение наносит на 30% больше урона"},
  {id="glacial_heart",name="Сердце ледяного титана",rarity="legendary",generation=2,damage=0.08,ice=0.15,slow=1.15,effect="shatter",effect_name="Хрупкий лёд",description="Замедление усиливается на 25%"},
- {id="storm_circuit",name="Контур громового бога",rarity="legendary",generation=2,damage=0.10,lightning=0.16,chain=1,effect="overload",effect_name="Цепной разряд",description="Две дополнительные цели цепной молнии"},
+ {id="storm_circuit",name="Контур громового бога",rarity="legendary",generation=2,damage=0.08,lightning=0.16,chain=1,effect="overload",effect_name="Цепной разряд",description="Две дополнительные цели цепной молнии"},
  {id="void_anchor",name="Якорь пустоты",rarity="legendary",generation=2,damage=0.1,hp=32,ward=0.12,effect="ward",effect_name="Пустотный барьер",description="Снижает получаемый урон на 12%"},
  {id="world_seed",name="Семя мироздания",rarity="legendary",generation=2,damage=0.22,rate=0.12,hp=18,fortune=0.15,genesis=1.15,effect="genesis",effect_name="Живой генезис",description="Усиливает все генетические бонусы на 15%"}
 }
@@ -246,9 +246,9 @@ function M.item_stats(state)
   out.genesis=out.genesis*(item.genesis or 1)
  end
  -- Two-piece genetic sets grant additive bonuses; duplicates do not increase set power.
- if owned.ash_crown and owned.ember_soul then out.damage=out.damage*1.06;out.fire=out.fire*1.08;out.hp=out.hp+8 end
- if owned.frost_lens and owned.glacial_heart then out.damage=out.damage*1.06;out.ice=out.ice*1.08;out.ward=math.min(0.5,out.ward+0.02) end
- if owned.storm_quill and owned.storm_circuit then out.damage=out.damage*1.06;out.lightning=out.lightning*1.08;out.chain=out.chain+1 end
+ if owned.ash_crown and owned.ember_soul then out.damage=out.damage*1.04;out.fire=out.fire*1.08;out.hp=out.hp+8 end
+ if owned.frost_lens and owned.glacial_heart then out.damage=out.damage*1.04;out.ice=out.ice*1.08;out.ward=math.min(0.5,out.ward+0.02) end
+ if owned.storm_quill and owned.storm_circuit then out.damage=out.damage*1.04;out.lightning=out.lightning*1.08;out.chain=out.chain+1 end
  return out
 end
 function M.set_bonuses(state)
