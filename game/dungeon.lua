@@ -41,7 +41,7 @@ local function place_point(room,random,kind,occupied)
  end
  return nil
 end
-local function layout(seed,template)
+local function layout(seed,template,no_secret)
  local random=rng(seed);local room={width=W,height=H,cx=math.floor(W/2)+1,cy=math.floor(H/2)+1,grid={},obstacles={},doors={},points={},secret=nil,seed=seed}
  for y=1,H do room.grid[y]={};for x=1,W do room.grid[y][x]=(x==1 or y==1 or x==W or y==H) and 1 or 0 end end
  -- Central corridors and a guaranteed clear spawn-to-exit spine.
@@ -72,9 +72,12 @@ local function layout(seed,template)
  room.points[#room.points+1]={id="exit",kind="exit",x=0,y=0,claimed=false}
  local chest=place_point(room,random,"chest",occupied);if chest then room.points[#room.points+1]=chest end
  local event=place_point(room,random,"event",occupied);if event then room.points[#room.points+1]=event end
- if random()<0.28 then
+ if not no_secret and random()<0.28 then
   local secret=place_point(room,random,"secret",occupied)
-  if secret then room.secret=secret;room.secret.discovered=false end
+  if secret then
+   room.secret=secret;room.secret.discovered=false;room.secret.entered=false;room.secret.claimed=false
+   room.secret.chamber=layout((seed*48271+104729)%2147483647,template,true)
+  end
  end
  room.event_id=({"gene_surge","cache","ambush","healing_spring"})[math.floor(random()*4)+1]
  room.event_seed=math.floor(random()*2147483646)+1
@@ -185,13 +188,18 @@ function M.claim_point(room,kind,x,y,radius)
  end
  return nil
 end
-function M.claim_secret(room,x,y,radius)
+function M.enter_secret(room,x,y,radius)
  local layout=room and (room.layout or room);local point=layout and layout.secret
- if point and point.discovered and not point.claimed then
+ if point and point.discovered and not point.entered and not point.claimed then
   local dx,dy=x-point.x,y-point.y
-  if dx*dx+dy*dy<=(radius or 42)^2 then point.claimed=true;return point end
+  if dx*dx+dy*dy<=(radius or 42)^2 then point.entered=true;return point.chamber,point end
  end
  return nil
+end
+function M.leave_secret(room)
+ local layout=room and (room.layout or room);local point=layout and layout.secret
+ if not point or not point.entered then return false end
+ point.entered=false;point.claimed=true;return true
 end
 function M.point_positions(room)
  local layout=room and (room.layout or room);return layout and layout.points or {}
