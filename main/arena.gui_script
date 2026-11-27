@@ -130,9 +130,11 @@ local function apply_enemy_modifiers(self,enemy,biome_id)
     enemy.speed=enemy.base_speed or enemy.speed
     if enemy.mutation_id then mutations.apply(enemy,enemy.mutation_id) end
     local room_stats=dungeon.room_stats(self.route_room)
-    enemy.max_hp=math.max(1,math.floor(enemy.max_hp*room_stats.enemy_hp))
+    local long_run=dungeon.long_run_scale(self.kills,self.progress.level)
+    enemy.max_hp=math.max(1,math.floor(enemy.max_hp*room_stats.enemy_hp*long_run.hp))
     enemy.hp=enemy.max_hp
-    enemy.speed=enemy.speed*room_stats.enemy_speed
+    enemy.speed=enemy.speed*room_stats.enemy_speed*long_run.speed
+    enemy.room_damage=long_run.damage
     biome_system.apply_enemy(enemy,biome_id)
 end
 local function make_enemies(self)
@@ -141,6 +143,7 @@ local function make_enemies(self)
         local x=(i%2==0 and 1 or -1)*(145+math.floor(i/2)*70)
         local y=120+(i%3)*58
         local kind=({"wisp","stalker","elite","wisp"})[i]
+        x,y=dungeon.nearest_walkable(self.route_room,x,y)
         local enemy=combat.spawn(x,y,kind=="elite" and 18 or 9,kind=="stalker" and 43 or kind=="elite" and 19 or 25,kind)
         enemy.base_hp=enemy.max_hp
         enemy.base_speed=enemy.speed
@@ -265,7 +268,7 @@ local function grant_room_reward(self,kind)
     if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
 end
 local function update_room_interactions(self)
-    if dungeon.reveal_secret(self.route_room,self.world.x,self.world.y,44) then
+    if dungeon.reveal_secret(self.route_room,self.world.x,self.world.y,96) then
         self.last_evolution="Обнаружен скрытый проход!"
         if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
     end
@@ -288,7 +291,7 @@ local function enter_route_room(self,choice)
             local ratio=enemy.max_hp>0 and enemy.hp/enemy.max_hp or 1
             apply_enemy_modifiers(self,enemy,self.biome)
             enemy.hp=math.max(1,enemy.max_hp*ratio)
-            enemy.x=math.random(-230,230);enemy.y=math.random(-170,170)
+            enemy.x,enemy.y=dungeon.nearest_walkable(self.route_room,math.random(-230,230),math.random(-170,170))
         end
     end
     rebuild_room_geometry(self)
@@ -304,16 +307,19 @@ local function open_route_choice(self)
     local current=self.route_room
     local ids=current.branches
     local names={sanctuary="Святилище",nest="Гнездо",rift="Разлом",vault="Хранилище"}
-    gui.set_text(self.route_choice_labels[1],"1. "..(names[ids[1]] or ids[1]).."  /  "..biome_system.get(self.route[math.min(#self.route,self.route_index+1)].biome).name)
-    gui.set_text(self.route_choice_labels[2],"2. "..(names[ids[2]] or ids[2]).."  /  другой маршрут")
+    gui.set_text(self.route_choice_labels[1],"1. "..(names[ids[1]] or ids[1]).."  /  выбрать")
+    gui.set_text(self.route_choice_labels[2],"2. "..(names[ids[2]] or ids[2]).."  /  выбрать")
     for _,node in ipairs(self.route_choice_labels) do gui.set_enabled(node,true) end
 end
 local function spawn_boss(self)
     local enemy=boss_system.spawn(self.seed+self.kills*313,self.progress.level,self.biome)
     enemy.base_hp=enemy.max_hp
     enemy.base_speed=enemy.speed
-    enemy.x=self.world.x+math.random(-170,170)
-    enemy.y=self.world.y+math.random(180,260)
+    enemy.x,enemy.y=dungeon.nearest_walkable(self.route_room,self.world.x+math.random(-170,170),self.world.y+math.random(180,260))
+    local long_run=dungeon.long_run_scale(self.kills,self.progress.level)
+    enemy.max_hp=math.floor(enemy.max_hp*long_run.hp)
+    enemy.hp=enemy.max_hp
+    enemy.room_damage=long_run.damage
     biome_system.apply_enemy(enemy,self.biome)
     enemy.node=gui.new_box_node(self.center+v(enemy.x-self.world.x*0.5,enemy.y-self.world.y*0.25),v(92,92))
     gui.set_texture(enemy.node,"enemies")
@@ -354,7 +360,8 @@ local function award_enemy(self,enemy)
     self.pending_kills=self.pending_kills+1
     local relic_stats=evolution.item_stats(self.evolution)
     local room_stats=dungeon.room_stats(self.route_room)
-    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or enemy.kind=="boss" and 900 or 0),enemy.kind,(self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2+relic_stats.fortune+biome_system.reward_bonus(self.biome)+mutations.reward_bonus(enemy))*room_stats.reward)
+    local long_run=dungeon.long_run_scale(self.kills,self.progress.level)
+    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or enemy.kind=="boss" and 900 or 0),enemy.kind,(self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2+relic_stats.fortune+biome_system.reward_bonus(self.biome)+mutations.reward_bonus(enemy))*room_stats.reward*long_run.reward)
     if progression.add_xp(self.progress,drop.xp) then
         for ci,choice in ipairs(progression.roll_choices(self.progress)) do
             gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\n"..choice.description)
@@ -599,6 +606,7 @@ function update(self,dt)
     if self.autosave_timer<=0 then persist_profile(self);self.autosave_timer=10 end
     if self.progress.choices then return end
     if self.lab_open then refresh_lab(self);return end
+    if self.route_choice_open then return end
     local delta=self.target-self.world
     local distance=vmath.length(delta)
     self.moving=distance>3
@@ -640,6 +648,7 @@ function update(self,dt)
     for _,enemy in ipairs(self.enemies) do
         if enemy.alive then
             local slow=effects.speed_multiplier(enemy)
+            local previous_x,previous_y=enemy.x,enemy.y
             local hit
             if enemy.kind=="boss" then
                 local event
@@ -647,6 +656,10 @@ function update(self,dt)
                 create_boss_telegraph(self,enemy)
                 if event and event.kind=="resolve" then create_boss_telegraph(self,enemy) end
             else hit=combat.update_enemy(enemy,self.world.x,self.world.y,dt*slow) end
+            if not dungeon.is_walkable(self.route_room,enemy.x,enemy.y,14) then
+                enemy.x,enemy.y=dungeon.move(self.route_room,previous_x,previous_y,enemy.x-previous_x,enemy.y-previous_y,14)
+            end
+            hit=hit*(enemy.room_damage or 1)
             local status_damage,burn_damage,chain_damage=effects.update(enemy,dt)
             if status_damage>0 then
                 local status_total=burn_damage*evolution.item_stats(self.evolution).burn+chain_damage
@@ -772,7 +785,7 @@ function update(self,dt)
                 if enemy.telegraph_node_b then gui.delete_node(enemy.telegraph_node_b) end
                 if enemy.label then gui.delete_node(enemy.label) end
             elseif enemy.respawn<=0 then
-                enemy.x=self.world.x+math.random(-240,240);enemy.y=self.world.y+math.random(130,260)
+                enemy.x,enemy.y=dungeon.nearest_walkable(self.route_room,self.world.x+math.random(-240,240),self.world.y+math.random(130,260))
                 apply_enemy_modifiers(self,enemy,self.biome)
                 enemy.hp=enemy.max_hp;enemy.alive=true;enemy.respawn=nil;enemy.rewarded=nil;enemy.effects=nil
                 gui.set_enabled(enemy.node,true);gui.set_enabled(enemy.hp_bg,true);gui.set_enabled(enemy.hp_bar,true)
