@@ -126,6 +126,25 @@ local function nearest_enemy(self)
     end
     return best
 end
+local function award_enemy(self,enemy)
+    if enemy.rewarded then return end
+    enemy.rewarded=true
+    self.kills=self.kills+1
+    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or 0),enemy.kind,self.progress.loot_bonus)
+    if progression.add_xp(self.progress,drop.xp) then
+        for ci,choice in ipairs(progression.roll_choices(self.progress)) do
+            gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\n"..choice.description)
+            gui.set_enabled(self.choice_labels[ci],true)
+        end
+    end
+    progression.add_materials(self.progress,drop.materials)
+    self.last_drop=drop
+    enemy.respawn=2.5
+    gui.set_enabled(enemy.node,false)
+    gui.set_enabled(enemy.hp_bg,false)
+    gui.set_enabled(enemy.hp_bar,false)
+    spawn_particle(self,enemy.screen_pos.x,enemy.screen_pos.y,c(1,0.8,0.35),220)
+end
 function init(self)
     msg.post(".", "acquire_input_focus")
     local w,h=window.get_size()
@@ -143,6 +162,7 @@ function init(self)
     self.seed=os.time()
     math.randomseed(self.seed)
     self.progress=progression.new(self.seed)
+    self.kills=0
     self.element_stats={}
     self.mutations={}
     local gene_names={"fire","ice","lightning"}
@@ -220,21 +240,7 @@ function update(self,dt)
             enemy.speed=old_speed
             local status_damage=effects.update(enemy,dt)
             if status_damage>0 then combat.damage(enemy,status_damage) end
-            if not enemy.alive and not enemy.rewarded then
-                enemy.rewarded=true
-                local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or 0),enemy.kind,self.progress.loot_bonus)
-                if progression.add_xp(self.progress,drop.xp) then
-                    local choices=progression.roll_choices(self.progress)
-                    for ci,choice in ipairs(choices) do
-                        gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\n"..choice.description)
-                        gui.set_enabled(self.choice_labels[ci],true)
-                    end
-                end
-                progression.add_materials(self.progress,drop.materials)
-                self.last_drop=drop
-                self.kills=(self.kills or 0)+1
-                enemy.respawn=2.5
-            end
+            if not enemy.alive then award_enemy(self,enemy) end
             if enemy.effects and enemy.effects.burn then gui.set_color(enemy.node,c(1,0.32,0.08)) elseif enemy.effects and enemy.effects.freeze then gui.set_color(enemy.node,c(0.25,0.8,1)) elseif enemy.effects and enemy.effects.chain then gui.set_color(enemy.node,c(0.8,0.65,1)) end
             enemy.screen_pos=self.center+v(enemy.x-self.world.x*0.5,enemy.y-self.world.y*0.25)
             gui.set_position(enemy.node,enemy.screen_pos)
@@ -290,30 +296,15 @@ function update(self,dt)
                 local chained=0
                 for _,other in ipairs(self.enemies) do
                     if other~=p.target and other.alive and chained<2 and vmath.length(other.screen_pos-p.target.screen_pos)<105 then
-                        combat.damage(other,p.damage*0.45)
+                        local chain_kill=combat.damage(other,p.damage*0.45)
                         effects.apply(other,"chain",1.5,0.2)
+                        if chain_kill then award_enemy(self,other) end
                         chained=chained+1
                     end
                 end
             end
             for k=1,10 do spawn_particle(self,p.pos.x,p.pos.y,ELEMENTS[p.element].glow,180) end
-            if killed then
-                self.kills=(self.kills or 0)+1
-                spawn_particle(self,p.target.screen_pos.x,p.target.screen_pos.y,c(1,0.8,0.35),220)
-                p.target.respawn=2.5
-                if not p.target.rewarded then
-                    p.target.rewarded=true
-                    local drop=loot.drop(self.seed+self.kills+(p.target.kind=="elite" and 300 or 0),p.target.kind,self.progress.loot_bonus)
-                    if progression.add_xp(self.progress,drop.xp) then
-                        for ci,choice in ipairs(progression.roll_choices(self.progress)) do
-                            gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\n"..choice.description)
-                            gui.set_enabled(self.choice_labels[ci],true)
-                        end
-                    end
-                    progression.add_materials(self.progress,drop.materials)
-                    self.last_drop=drop
-                end
-            end
+            if killed then award_enemy(self,p.target) end
             gui.delete_node(p.node);gui.delete_node(p.halo)
             table.remove(self.projectiles,i)
         elseif p.life<=0 then
@@ -327,6 +318,7 @@ function update(self,dt)
             if enemy.respawn<=0 then
                 enemy.x=self.world.x+math.random(-240,240);enemy.y=self.world.y+math.random(130,260)
                 enemy.hp=enemy.max_hp;enemy.alive=true;enemy.respawn=nil;enemy.rewarded=nil;enemy.effects=nil
+                gui.set_enabled(enemy.node,true);gui.set_enabled(enemy.hp_bg,true);gui.set_enabled(enemy.hp_bar,true)
                 gui.set_color(enemy.node,enemy.kind=="elite" and c(0.95,0.65,0.2) or enemy.kind=="stalker" and c(0.9,0.3,0.28) or c(0.42,0.18,0.62))
             end
         end
