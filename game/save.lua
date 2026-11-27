@@ -1,6 +1,6 @@
 -- Версионируемый профиль кампании. Хранилище можно подменить в тестах.
 local M={}
-M.VERSION=1
+M.VERSION=2
 local function copy(value,depth)
  if type(value)~="table" or (depth or 0)>8 then return value end
  local out={}
@@ -10,7 +10,7 @@ local function copy(value,depth)
  return out
 end
 local function defaults()
- return {version=M.VERSION,meta={total_runs=0,total_kills=0,total_xp=0,best_level=1,lab_points=0,research={power=0,vitality=0,fortune=0}},evolution={materials={cinder=0,frost=0,storm=0,prism=0},genes={},synergies={},branches={},items={},crafted=0},unlocked={}}
+ return {version=M.VERSION,meta={total_runs=0,total_kills=0,total_xp=0,best_level=1,lab_points=0,research={power=0,vitality=0,fortune=0},boss_kills=0,biomes_seen={}},evolution={materials={cinder=0,frost=0,storm=0,prism=0},genes={},synergies={},branches={},items={},crafted=0},unlocked={}}
 end
 local function valid_number(v,lo,hi)
  return type(v)=="number" and v==v and v>=lo and v<=hi
@@ -19,7 +19,7 @@ local function normalize(data)
  local p=defaults()
  if type(data)~="table" then return p end
  local meta=type(data.meta)=="table" and data.meta or {}
- for _,k in ipairs({"total_runs","total_kills","total_xp","best_level","lab_points"}) do
+ for _,k in ipairs({"total_runs","total_kills","total_xp","best_level","lab_points","boss_kills"}) do
   local lo=k=="best_level" and 1 or 0
   if valid_number(meta[k],lo,1000000000) then p.meta[k]=math.floor(meta[k]) end
  end
@@ -46,14 +46,22 @@ local function normalize(data)
    if type(item.name)=="string" then copy_item.name=item.name end
    if item.rarity=="rare" or item.rarity=="epic" or item.rarity=="legendary" then copy_item.rarity=item.rarity end
    if valid_number(item.level,1,5) then copy_item.level=math.floor(item.level) else copy_item.level=1 end
-   for _,stat in ipairs({"damage","rate","hp","fire","ice","lightning"}) do
+   for _,stat in ipairs({"damage","rate","hp","fire","ice","lightning","burn","slow","chain","ward","fortune","genesis"}) do
     if valid_number(item[stat],0,10) then copy_item[stat]=item[stat] end
+   end
+   if valid_number(item.generation,0,2) then copy_item.generation=math.floor(item.generation) end
+   for _,field in ipairs({"effect","effect_name","description"}) do
+    if type(item[field])=="string" and #item[field]<=160 then copy_item[field]=item[field] end
    end
    p.evolution.items[#p.evolution.items+1]=copy_item
   end
  end
  if valid_number(e.crafted,0,1000000) then p.evolution.crafted=math.floor(e.crafted) end
  p.unlocked=type(data.unlocked)=="table" and copy(data.unlocked) or {}
+ local seen=type(meta.biomes_seen)=="table" and meta.biomes_seen or {}
+ for _,id in ipairs({"verdant","ashen","glacial","storm"}) do
+  p.meta.biomes_seen[id]=seen[id]==true
+ end
  return p
 end
 function M.defaults() return defaults() end
