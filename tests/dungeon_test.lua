@@ -45,7 +45,8 @@ for seed=1,300 do
   local chamber,portal=dungeon.enter_secret(room,secret.x,secret.y,32)
   assert(chamber and portal==secret and chamber.width==17 and #chamber.obstacles>0,"Secret must open its own physical chamber")
   assert(chamber.secret==nil,"Secret chambers must not recursively spawn more secret rooms")
-  local secret_chest=dungeon.claim_point({layout=chamber},"chest",chamber.points[2].x,chamber.points[2].y,32)
+  local chamber_chest;for _,point in ipairs(chamber.points) do if point.kind=="chest" then chamber_chest=point end end
+  local secret_chest=dungeon.claim_point({layout=chamber},"chest",chamber_chest.x,chamber_chest.y,32)
   assert(secret_chest and secret_chest.kind=="chest")
   assert(dungeon.leave_secret(room),"Leaving the secret chamber must claim its one-time reward")
   assert(not dungeon.leave_secret(room),"Secret chamber reward cannot be claimed twice")
