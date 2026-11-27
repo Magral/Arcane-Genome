@@ -166,10 +166,10 @@ end
 local count=0;for _ in pairs(seen) do count=count+1 end
 assert(count==4)
 for _,id in ipairs(ids) do
- local model=boss_visual.model(id);assert(#model.pattern==7 and #model.palette>=5)
+ local model=boss_visual.model(id);assert(#model.pattern==9 and #model.palette>=5)
  local pixels=0
- for _,line in ipairs(model.pattern) do assert(#line==7);for col=1,#line do local symbol=line:sub(col,col);local code=symbol=="." and 0 or tonumber(symbol);assert(code and code>=0 and code<=5);if code>0 then pixels=pixels+1 end end end
- assert(pixels>=15 and pixels<=40)
+ for _,line in ipairs(model.pattern) do assert(#line==9);for col=1,#line do local symbol=line:sub(col,col);local code=symbol=="." and 0 or tonumber(symbol);assert(code and code>=0 and code<=5);if code>0 then pixels=pixels+1 end end end
+ assert(pixels>=25 and pixels<=65)
  for _,color in ipairs(model.palette) do for _,channel in ipairs(color) do assert(channel>=0 and channel<=1) end end
 end
 
