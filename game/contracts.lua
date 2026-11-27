@@ -32,30 +32,29 @@ end
 function M.normalize(state)
  local out={claimed={},progress={}}
  if type(state)~="table" then return out end
+ local allowed={}
+ for _,p in ipairs(pool) do allowed[p.id]=true end
  if type(state.claimed)=="table" then
-  for id,value in pairs(state.claimed) do if type(id)=="string" and value==true then out.claimed[id]=true end end
- end
- if type(state.progress)=="table" then
-  for id,value in pairs(state.progress) do
-   if type(id)=="string" then
-    if type(value)=="table" then
-     local nested={};for key,n in pairs(value) do nested[key]=math.min(1000000,finite_nonnegative(n)) end
-     out.progress[id]=nested
-    else out.progress[id]=math.min(1000000,finite_nonnegative(value)) end
-   end
-  end
+  for id,value in pairs(state.claimed) do if allowed[id] and value==true then out.claimed[id]=true end end
  end
  for i,c in ipairs(state) do
-  if i<=#pool and type(c)=="table" and type(c.id)=="string" then
+  if i<=#pool and type(c)=="table" and type(c.id)=="string" and allowed[c.id] then
    local template
-   for _,p in ipairs(pool) do if p.id==c.id then template=p end end
-   if template then
+   for _,p in ipairs(pool) do if p.id==c.id then template=p;break end end
+   if template and not out[c.id] then
     local goal,reward={},{}
     for k,v in pairs(template.goal) do goal[k]=v end
     for k,v in pairs(template.reward) do reward[k]=v end
     out[#out+1]={id=template.id,name=template.name,goal=goal,reward=reward}
+    out[c.id]=true
    end
   end
+ end
+ for _,c in ipairs(out) do
+  local raw=type(state.progress)=="table" and state.progress[c.id] or 0
+  local key=next(c.goal)
+  local value=type(raw)=="table" and raw[key] or raw
+  out.progress[c.id]=math.min(c.goal[key],finite_nonnegative(value))
  end
  return out
 end
