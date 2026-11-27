@@ -10,7 +10,7 @@ local laboratory = require "game.laboratory"
 local biome_system = require "game.biome"
 local boss_system = require "game.boss"
 local mutations = require "game.mutations"
-local dungeon = require "game.dungeon"
+local dungeon = require "game.dungeon"\nlocal boss_visual = require "game.boss_visual"\nlocal quest_system = require "game.quests"\nlocal contract_system = require "game.contracts"\nlocal run_modes = require "game.run_mode"\nlocal legacy_system = require "game.legacy"
 local persist_profile
 local MOVE_SPEED = 230
 local MAX_PARTICLES = 72
@@ -391,11 +391,11 @@ local function enter_route_room(self,choice)
     return true
 end
 local function open_route_choice(self)
-    if self.route_choice_open or self.route_index>=#self.route then return end
+    if self.route_choice_open or (self.route_index>=#self.route and self.run_difficulty~="endless") then return end
     self.route_choice_open=true
     local current=self.route_room
     local ids=current.branches
-    local names={sanctuary="Святилище",nest="Гнездо",rift="Разлом",vault="Хранилище"}
+    local names={sanctuary="Святилище",nest="Гнездо",rift="Разлом",vault="Хранилище",genesis_sanctum="Святилище генезиса"}
     gui.set_text(self.route_choice_labels[1],"1. "..(names[ids[1]] or ids[1]).."  /  выбрать")
     gui.set_text(self.route_choice_labels[2],"2. "..(names[ids[2]] or ids[2]).."  /  выбрать")
     for _,node in ipairs(self.route_choice_labels) do gui.set_enabled(node,true) end
@@ -436,7 +436,7 @@ local function nearest_enemy(self)
     return best
 end
 persist_profile=function(self)
-    self.profile.evolution=save_profile.copy(self.evolution)
+    self.profile.evolution=save_profile.copy(self.evolution)\n    self.profile.quests=save_profile.copy(self.quests)\n    self.profile.contracts=save_profile.copy(self.contracts)
     self.profile.meta.best_level=math.max(self.profile.meta.best_level,self.progress.level)
     self.profile.meta.total_kills=self.profile.meta.total_kills+self.pending_kills
     self.pending_kills=0
@@ -450,7 +450,7 @@ local function award_enemy(self,enemy)
     local relic_stats=evolution.item_stats(self.evolution)
     local room_stats=dungeon.room_stats(self.route_room)
     local long_run=dungeon.long_run_scale(self.kills,self.progress.level)
-    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or enemy.kind=="boss" and 900 or 0),enemy.kind,(self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2+relic_stats.fortune+biome_system.reward_bonus(self.biome)+mutations.reward_bonus(enemy))*room_stats.reward*long_run.reward)
+    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or enemy.kind=="boss" and 900 or 0),enemy.kind,(self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2+relic_stats.fortune+biome_system.reward_bonus(self.biome)+mutations.reward_bonus(enemy))*room_stats.reward*long_run.reward*(self.difficulty_scale and self.difficulty_scale.reward or 1))\n    contract_system.record(self.contracts,"kills",1)\n    quest_system.record(self.quests,"kills",1)\n    if enemy.kind=="elite" then contract_system.record(self.contracts,"elites",1) end\n    if enemy.kind=="boss" then contract_system.record(self.contracts,"bosses",1);quest_system.record(self.quests,"bosses",1) end
     if progression.add_xp(self.progress,drop.xp) then
         for ci,choice in ipairs(progression.roll_choices(self.progress)) do
             gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\n"..choice.description)
@@ -787,7 +787,7 @@ function update(self,dt)
             enemy.screen_pos=self.center+v(enemy.x-self.world.x*0.5,enemy.y-self.world.y*0.25)
             gui.set_position(enemy.node,enemy.screen_pos)
             gui.set_position(enemy.hp_bg,enemy.screen_pos+v(0,enemy.kind=="boss" and 48 or 24))
-            gui.set_position(enemy.hp_bar,enemy.screen_pos+v(0,enemy.kind=="boss" and 48 or 24))
+            gui.set_position(enemy.hp_bar,enemy.screen_pos+v(0,enemy.kind=="boss" and 48 or 24))\n            if enemy.kind=="boss" then update_boss_visual(self,enemy) end
             gui.set_size(enemy.hp_bar,v((enemy.kind=="boss" and 68 or 30)*(enemy.hp/enemy.max_hp),enemy.kind=="boss" and 3 or 2))
             if enemy.label then gui.set_position(enemy.label,enemy.screen_pos+v(0,66)) end
             if hit>0 and self.player_hit_cooldown<=0 then
@@ -825,7 +825,7 @@ function update(self,dt)
     end
     local mats=self.evolution.materials
     gui.set_text(self.material_label,"C "..mats.cinder.."  F "..mats.frost.."  S "..mats.storm.."  P "..mats.prism)
-    if self.last_drop then gui.set_text(self.status_label,"+"..self.last_drop.xp.." XP  "..(self.last_drop.item and self.last_drop.item.name or "геноматериалы")) end
+    if self.last_drop then gui.set_text(self.status_label,"+"..self.last_drop.xp.." XP  "..(self.last_drop.item and self.last_drop.item.name or "геноматериалы")) end\n    if self.contracts and self.contracts[1] then gui.set_text(self.contract_button,"[ КОНТРАКТЫ "..tostring(self.contracts.progress[self.contracts[1].id] or 0).."/"..tostring((function() for _,n in pairs(self.contracts[1].goal) do return n end end)()).." ]") end
     if self.player_hp<=0 and not self.run_saved then
         save_profile.record_run(self.profile,self.run_elapsed,self.route_index)
         gui.set_text(self.title,"DEFEATED  /  TAP TO RESTART")
