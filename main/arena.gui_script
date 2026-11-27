@@ -327,21 +327,36 @@ function init(self)
     gui.set_color(self.material_label,c(0.65,0.9,0.85))
     self.lab_button=gui.new_text_node(v(w-66,h-54),"[ LAB ]")
     gui.set_color(self.lab_button,c(0.95,0.76,0.35))
-    self.lab_panel=gui.new_box_node(v(w*0.5,h*0.5),v(w*0.84,h*0.68))
-    gui.set_color(self.lab_panel,c(0.035,0.045,0.09,0.96))
-    self.lab_title=gui.new_text_node(v(w*0.5,h*0.78),"GENETIC LABORATORY")
-    self.lab_tree=gui.new_text_node(v(w*0.5,h*0.61),"")
-    self.lab_relic=gui.new_text_node(v(w*0.5,h*0.34),"")
-    self.lab_actions=gui.new_text_node(v(w*0.5,h*0.19),"[ CLOSE ] [ UPGRADE ] [ SALVAGE ] [ BREED ]")
+    self.lab_panel=gui.new_box_node(v(w*0.5,h*0.5),v(w*0.94,h*0.74))
+    gui.set_color(self.lab_panel,c(0.035,0.045,0.09,0.97))
+    self.lab_title=gui.new_text_node(v(w*0.5,h*0.84),"ГЕНЕТИЧЕСКАЯ ЛАБОРАТОРИЯ")
+    self.lab_tree=gui.new_text_node(v(w*0.5,h*0.78),"ДЕРЕВО ГЕНОВ: выбери двух совместимых родителей")
+    self.lab_card=gui.new_text_node(v(w*0.5,h*0.44),"")
+    self.lab_synergies=gui.new_text_node(v(w*0.5,h*0.36),"")
+    self.lab_relic=gui.new_text_node(v(w*0.5,h*0.29),"")
+    self.lab_research=gui.new_text_node(v(w*0.5,h*0.23),"")
+    self.lab_actions=gui.new_text_node(v(w*0.5,h*0.16),"[ ЗАКРЫТЬ ] [ УЛУЧШИТЬ ] [ РАЗОБРАТЬ ] [ ДАЛЬШЕ ]")
     gui.set_color(self.lab_title,c(0.65,0.9,1))
     gui.set_color(self.lab_tree,c(0.8,0.85,1))
+    gui.set_color(self.lab_card,c(0.9,0.9,1))
+    gui.set_color(self.lab_synergies,c(0.7,0.9,0.75))
     gui.set_color(self.lab_relic,c(1,0.8,0.45))
+    gui.set_color(self.lab_research,c(0.55,0.85,1))
     gui.set_color(self.lab_actions,c(0.55,0.95,0.82))
-    for _,node in ipairs({self.lab_panel,self.lab_title,self.lab_tree,self.lab_relic,self.lab_actions}) do gui.set_enabled(node,false) end
+    self.lab_gene_nodes={}
+    for i,entry in ipairs(laboratory.tree()) do
+        local col=(i-1)%4
+        local row=math.floor((i-1)/4)
+        local node=gui.new_text_node(v(w*(col+0.5)/4,h*(0.72-row*0.07)),"")
+        gui.set_color(node,c(0.55,0.95,0.82))
+        self.lab_gene_nodes[i]={node=node,id=entry.result,generation=entry.generation,parents=entry.parents}
+    end
     self.lab_open=false
     self.selected_relic=1
     self.lab_parent=nil
-    self.lab_gene_cursor=0
+    self.lab_selected_gene=nil
+    set_lab_visible(self,false)
+    refresh_lab(self)
     persist_profile(self)
 end
 function update(self,dt)
