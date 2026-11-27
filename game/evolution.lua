@@ -155,6 +155,15 @@ function M.roll_item(seed,luck)
  copy.level=1
  return copy
 end
+function M.roll_legendary_item(seed)
+ local pool={}
+ for _,item in ipairs(items) do if item.rarity=="legendary" then pool[#pool+1]=item end end
+ if #pool==0 then return nil end
+ local random=rng(seed);local source=pool[math.floor(random()*#pool)+1]
+ local copy={};for k,v in pairs(source) do copy[k]=v end
+ copy.level=1
+ return copy
+end
 function M.roll_boss_item(seed)
  local random=rng(seed)
  local roll=random()
