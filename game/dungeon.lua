@@ -69,7 +69,7 @@ local function layout(seed,template,no_secret)
   room.obstacles[#room.obstacles+1]={x=(x-room.cx)*TILE,y=(y-room.cy)*TILE,w=TILE*0.82,h=TILE*0.82}
  end end end
  local occupied={[room.cx..":"..room.cy]=true}
- room.points[#room.points+1]={id="exit",kind="exit",x=0,y=0,claimed=false}
+ room.points[#room.points+1]={id="exit",kind="exit",x=0,y=-(H-3)*TILE/2,claimed=false}
  local chest=place_point(room,random,"chest",occupied);if chest then room.points[#room.points+1]=chest end
  local event=place_point(room,random,"event",occupied);if event then room.points[#room.points+1]=event end
  if not no_secret and random()<0.28 then
