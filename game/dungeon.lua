@@ -89,7 +89,7 @@ local function layout(seed,template,no_secret,biome)
    room.secret.chamber=layout((seed*48271+104729)%2147483647,template,true,biome)
   end
  end
- room.event_id=({"gene_surge","cache","ambush","healing_spring"})[math.floor(random()*4)+1]
+ room.event_id=({"gene_surge","cache","ambush","healing_spring","merchant","altar","wanderer"})[math.floor(random()*7)+1]
  room.event_seed=math.floor(random()*2147483646)+1
  room.width_units=(W-2)*TILE;room.height_units=(H-2)*TILE
  return room
