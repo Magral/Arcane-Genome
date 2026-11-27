@@ -85,3 +85,23 @@ for seed=1,300 do
 end
 assert(count>250)
 print("OK: 300 seeded hazard timing and damage scenarios")
+
+local mechanisms=0
+for seed=1,300 do
+ local room=dungeon.generate(seed,8)[1]
+ local g=room.layout
+ if g.blocker and g.mechanism then
+  mechanisms=mechanisms+1
+  local b=dungeon.blocker_state(room,0)
+  assert(b and b.radius==18)
+  assert(dungeon.blocker_state(room,1).x~=b.x)
+  local x,y=dungeon.move_dynamic(room,0,b.x-25,b.y,10,0,12)
+  assert(x==b.x-25 and y==b.y)
+  assert(dungeon.claim_point(room,"mechanism",g.mechanism.x,g.mechanism.y,30))
+  assert(not dungeon.blocker_state(room,0))
+  assert(not dungeon.hazard_state(room,0))
+  assert(not dungeon.claim_point(room,"mechanism",g.mechanism.x,g.mechanism.y,30))
+ end
+end
+assert(mechanisms>250)
+print("OK: 300 moving blocker and mechanism scenarios")
