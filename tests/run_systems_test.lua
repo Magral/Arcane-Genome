@@ -15,6 +15,7 @@ assert(quests.accept(q,"archivist","relic_hunt"))
 assert(not quests.ready(q))
 quests.record(q,"relics",2)
 assert(quests.ready(q))
+assert(quests.record(q,"relics",100)==true and q.progress.relics==2)
 local reward,status=quests.claim(q)
 assert(status=="next_stage" and reward.prism==3 and q.stage==2)
 quests.record(q,"bosses",1)
@@ -27,6 +28,15 @@ assert(normalized_quest.progress.relics==1000000 and normalized_quest.completed.
 assert(not quests.record(normalized_quest,"unknown",100) and not quests.record(normalized_quest,"relics",-10))
 local invalid_quest=quests.new({active="unknown",stage=2,progress="corrupt"})
 assert(invalid_quest.active==nil and invalid_quest.stage==0)
+local scout=quests.new()
+assert(quests.accept(scout,"scout","predator"))
+quests.record(scout,"kills",19);assert(not quests.ready(scout))
+quests.record(scout,"kills",1);assert(quests.ready(scout))
+local scout_reward,scout_status=quests.claim(scout)
+assert(scout_status=="next_stage" and scout_reward.cinder==5)
+quests.record(scout,"rooms",12);assert(quests.ready(scout))
+local scout_final,scout_done=quests.claim(scout)
+assert(scout_done=="completed" and scout_final.prism==4 and scout.completed.scout)
 
 -- Contracts have deterministic selections, bounded progress and one-time claims.
 local c1=contracts.generate(12345,3)
@@ -45,6 +55,17 @@ assert(select(2,contracts.claim(c1,c1[1].id))=="claimed")
 local normalized_contracts=contracts.normalize(c1)
 assert(#normalized_contracts==3 and normalized_contracts.claimed[c1[1].id])
 assert(normalized_contracts.progress[c1[1].id]==target)
+local all_contracts=contracts.generate(20261128,99)
+assert(#all_contracts==6)
+for i,c in ipairs(all_contracts) do
+ for j=i+1,#all_contracts do assert(c.id~=all_contracts[j].id) end
+ local key,goal=next(c.goal)
+ contracts.record(all_contracts,key,goal*2)
+ assert(all_contracts.progress[c.id]==goal and contracts.ready(all_contracts,c))
+ local claimed=assert(contracts.claim(all_contracts,c.id))
+ assert(claimed.xp and all_contracts.claimed[c.id])
+end
+assert(#contracts.generate(9,-2)==0)
 local bad_contracts=contracts.normalize({claimed="bad",progress={x=-4}, {id="not_a_contract"}})
 assert(#bad_contracts==0 and bad_contracts.progress.x==0)
 
@@ -126,6 +147,13 @@ for _,id in ipairs(ids) do
 end
 local count=0;for _ in pairs(seen) do count=count+1 end
 assert(count==4)
+for _,id in ipairs(ids) do
+ local model=boss_visual.model(id);assert(#model.pattern==7 and #model.palette>=5)
+ local pixels=0
+ for _,line in ipairs(model.pattern) do assert(#line==7);for col=1,#line do local code=tonumber(line:sub(col,col));assert(code and code>=0 and code<=5);if code>0 then pixels=pixels+1 end end end
+ assert(pixels>=15 and pixels<=40)
+ for _,color in ipairs(model.palette) do for _,channel in ipairs(color) do assert(channel>=0 and channel<=1) end end
+end
 
 -- Profile remains v2 and retains all new progression data after normalization.
 profile.quests=q
