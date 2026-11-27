@@ -455,33 +455,49 @@ local function open_route_choice(self)
 end
 local function create_boss_visual(self,enemy)
     local model=boss_visual.model(enemy.mutation)
-    local accent=model.accent
-    enemy.visual_parts={}
-    for i=1,model.parts do
-        local angle=(i-1)*math.pi*2/model.parts
-        local radius=(i%2==0 and 36 or 27)*model.scale
-        local pos=enemy.screen_pos or self.center
-        local node
-        if model.body=="colossus" and i%2==0 then node=box(pos,v(18,28),c(accent[1],accent[2],accent[3]),angle*180/math.pi)
-        elseif model.body=="archon" and i%3==0 then node=box(pos,v(9,34),c(accent[1],accent[2],accent[3]),angle*180/math.pi)
-        else node=circle(pos,i%2==0 and 11 or 8,c(accent[1],accent[2],accent[3])) end
-        enemy.visual_parts[#enemy.visual_parts+1]={node=node,angle=angle,radius=radius,phase=i*0.7}
+    enemy.visual_pixels={}
+    enemy.visual_orbits={}
+    local cell=(model.pixel or 8)*model.scale
+    local rows=model.pattern or {}
+    for row,line in ipairs(rows) do
+        for col=1,#line do
+            local code=tonumber(string.sub(line,col,col))
+            if code and code>0 then
+                local color=model.palette[code] or model.palette[2]
+                local node=box(enemy.screen_pos or self.center,v(cell,cell),c(color[1],color[2],color[3]))
+                enemy.visual_pixels[#enemy.visual_pixels+1]={node=node,x=(col-4)*cell,y=(4-row)*cell,core=code==4}
+            end
+        end
     end
-    enemy.visual_core=circle(enemy.screen_pos or self.center,22*model.scale,c(accent[1],accent[2],accent[3],0.48))
+    for i=1,math.min(4,model.parts) do
+        local accent=model.accent
+        local node=circle(enemy.screen_pos or self.center,4+i%2,c(accent[1],accent[2],accent[3]))
+        enemy.visual_orbits[#enemy.visual_orbits+1]={node=node,angle=(i-1)*math.pi*2/4,phase=i*0.8}
+    end
+    enemy.visual_timer=0
+    -- The old atlas placeholder is reduced to a harmless hitbox-sized speck.
+    gui.set_size(enemy.node,v(1,1))
 end
-local function update_boss_visual(self,enemy)
-    if not enemy.visual_parts then return end
+local function update_boss_visual(self,enemy,dt)
+    if not enemy.visual_pixels then return end
+    enemy.visual_timer=(enemy.visual_timer or 0)-(dt or 0)
+    if enemy.visual_timer>0 then return end
+    enemy.visual_timer=1/30
     local model=boss_visual.model(enemy.mutation)
     local pose=boss_visual.pose(enemy.mutation,self.time,enemy.boss_phase)
     local center=enemy.screen_pos or self.center
-    for _,part in ipairs(enemy.visual_parts) do
-        local a=part.angle+self.time*model.orbit*0.16
-        local radius=part.radius+pose.orbit*0.16
-        gui.set_position(part.node,center+v(math.cos(a)*radius,math.sin(a)*radius*0.55+pose.bob+math.sin(self.time*3+part.phase)*3))
-        gui.set_color(part.node,c(model.accent[1],model.accent[2],model.accent[3],0.72+pose.pulse*0.28))
+    for _,part in ipairs(enemy.visual_pixels) do
+        gui.set_position(part.node,center+v(part.x,part.y+pose.bob))
+        if part.core then
+            local palette=model.palette[4]
+            gui.set_color(part.node,c(palette[1],palette[2],palette[3],0.72+pose.pulse*0.28))
+        end
     end
-    gui.set_position(enemy.visual_core,center+v(0,pose.bob))
-    gui.set_size(enemy.visual_core,v(44*pose.scale,44*pose.scale))
+    for _,part in ipairs(enemy.visual_orbits or {}) do
+        local angle=part.angle+self.time*model.orbit*0.22
+        local radius=39+pose.orbit*0.25
+        gui.set_position(part.node,center+v(math.cos(angle)*radius,math.sin(angle)*radius*0.65+pose.bob))
+    end
 end
 local function spawn_boss(self)
     local enemy=boss_system.spawn(self.seed+self.kills*313,self.progress.level,self.biome)
@@ -582,6 +598,8 @@ local function award_enemy(self,enemy)
     gui.set_enabled(enemy.hp_bg,false)
     gui.set_enabled(enemy.hp_bar,false)
     if enemy.label then gui.set_enabled(enemy.label,false) end
+    for _,part in ipairs(enemy.visual_pixels or {}) do gui.set_enabled(part.node,false) end
+    for _,part in ipairs(enemy.visual_orbits or {}) do gui.set_enabled(part.node,false) end
     spawn_particle(self,enemy.screen_pos.x,enemy.screen_pos.y,c(1,0.8,0.35),220)
 end
 local function set_lab_visible(self,visible)
@@ -898,7 +916,7 @@ function update(self,dt)
             gui.set_position(enemy.node,enemy.screen_pos)
             gui.set_position(enemy.hp_bg,enemy.screen_pos+v(0,enemy.kind=="boss" and 48 or 24))
             gui.set_position(enemy.hp_bar,enemy.screen_pos+v(0,enemy.kind=="boss" and 48 or 24))
-            if enemy.kind=="boss" then update_boss_visual(self,enemy) end
+            if enemy.kind=="boss" then update_boss_visual(self,enemy,dt) end
             gui.set_size(enemy.hp_bar,v((enemy.kind=="boss" and 68 or 30)*(enemy.hp/enemy.max_hp),enemy.kind=="boss" and 3 or 2))
             if enemy.label then gui.set_position(enemy.label,enemy.screen_pos+v(0,66)) end
             if hit>0 and self.player_hit_cooldown<=0 then
@@ -1019,6 +1037,8 @@ function update(self,dt)
                 apply_enemy_modifiers(self,enemy,self.biome)
                 enemy.hp=enemy.max_hp;enemy.alive=true;enemy.respawn=nil;enemy.rewarded=nil;enemy.effects=nil
                 gui.set_enabled(enemy.node,true);gui.set_enabled(enemy.hp_bg,true);gui.set_enabled(enemy.hp_bar,true)
+                for _,part in ipairs(enemy.visual_pixels or {}) do gui.set_enabled(part.node,true) end
+                for _,part in ipairs(enemy.visual_orbits or {}) do gui.set_enabled(part.node,true) end
                 gui.set_color(enemy.node,enemy.mutation_color and c(enemy.mutation_color[1],enemy.mutation_color[2],enemy.mutation_color[3]) or enemy.kind=="elite" and c(0.95,0.65,0.2) or enemy.kind=="stalker" and c(0.9,0.3,0.28) or c(0.42,0.18,0.62))
             end
         end
