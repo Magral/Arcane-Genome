@@ -1,7 +1,7 @@
 local evolution=require "game.evolution"
 local loot=require "game.loot"
 local state=evolution.new()
-evolution.add_materials(state,{cinder=12,frost=8,storm=9,prism=2})
+evolution.add_materials(state,{cinder=12,frost=11,storm=9,prism=2})
 assert(evolution.craft(state,"emberheart"))
 assert(evolution.craft(state,"glacier"))
 assert(evolution.craft(state,"tempest"))
