@@ -123,7 +123,7 @@ end
 function M.current(route,index) return route and route[math.max(1,math.min(#route,index or 1))] or nil end
 function M.advance(route,index,choice)
  index=index or 1
- if not route or index>=#route or (choice~=1 and choice~=2) then return index,false end
+ if not route or (index>=#route and not route.endless) or (choice~=1 and choice~=2) then return index,false end
  local current=route[index];local wanted=current and current.branches and current.branches[choice]
  local next_index=index+1
  if not wanted or not template_by_id[wanted] then return index,false end
