@@ -60,7 +60,17 @@ local function normalize(data)
   end
  end
  if valid_number(e.crafted,0,1000000) then p.evolution.crafted=math.floor(e.crafted) end
- p.unlocked=type(data.unlocked)=="table" and copy(data.unlocked) or {}\n if type(data.quests)=="table" then\n  local q=data.quests;p.quests.active=type(q.active)=="string" and q.active or nil;p.quests.branch=type(q.branch)=="string" and q.branch or nil\n  p.quests.stage=valid_number(q.stage,0,2) and math.floor(q.stage) or 0\n  for _,field in ipairs({"progress","completed","claimed"}) do if type(q[field])=="table" then p.quests[field]=copy(q[field]) end end\n end\n if type(data.contracts)=="table" then\n  for _,field in ipairs({"claimed","progress"}) do if type(data.contracts[field])=="table" then p.contracts[field]=copy(data.contracts[field]) end end\n  if type(data.contracts.list)=="table" then p.contracts.list=copy(data.contracts.list) end\n end\n if data.difficulty=="normal" or data.difficulty=="hard" or data.difficulty=="nightmare" or data.difficulty=="endless" then p.difficulty=data.difficulty end
+ p.unlocked=type(data.unlocked)=="table" and copy(data.unlocked) or {}
+ if type(data.quests)=="table" then
+  local q=data.quests;p.quests.active=type(q.active)=="string" and q.active or nil;p.quests.branch=type(q.branch)=="string" and q.branch or nil
+  p.quests.stage=valid_number(q.stage,0,2) and math.floor(q.stage) or 0
+  for _,field in ipairs({"progress","completed","claimed"}) do if type(q[field])=="table" then p.quests[field]=copy(q[field]) end end
+ end
+ if type(data.contracts)=="table" then
+  for _,field in ipairs({"claimed","progress"}) do if type(data.contracts[field])=="table" then p.contracts[field]=copy(data.contracts[field]) end end
+  if type(data.contracts.list)=="table" then p.contracts.list=copy(data.contracts.list) end
+ end
+ if data.difficulty=="normal" or data.difficulty=="hard" or data.difficulty=="nightmare" or data.difficulty=="endless" then p.difficulty=data.difficulty end
  local seen=type(meta.biomes_seen)=="table" and meta.biomes_seen or {}
  for _,id in ipairs({"verdant","ashen","glacial","storm"}) do
   p.meta.biomes_seen[id]=seen[id]==true
