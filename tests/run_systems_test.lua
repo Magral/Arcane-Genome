@@ -21,6 +21,12 @@ quests.record(q,"bosses",1)
 assert(quests.ready(q))
 local final,done=quests.claim(q)
 assert(done=="completed" and final.lab_points==2 and q.completed.archivist)
+assert(select(2,quests.claim(q))=="not_ready")
+local normalized_quest=quests.new({active="archivist",branch="relic_hunt",stage=1,progress={relics=9999999},completed={scout=true}})
+assert(normalized_quest.progress.relics==1000000 and normalized_quest.completed.scout)
+assert(not quests.record(normalized_quest,"unknown",100) and not quests.record(normalized_quest,"relics",-10))
+local invalid_quest=quests.new({active="unknown",stage=2,progress="corrupt"})
+assert(invalid_quest.active==nil and invalid_quest.stage==0)
 
 -- Contracts have deterministic selections, bounded progress and one-time claims.
 local c1=contracts.generate(12345,3)
@@ -36,6 +42,11 @@ assert(contracts.ready(c1,c1[1]))
 local prize=assert(contracts.claim(c1,c1[1].id))
 assert(prize.xp and c1.claimed[c1[1].id])
 assert(select(2,contracts.claim(c1,c1[1].id))=="claimed")
+local normalized_contracts=contracts.normalize(c1)
+assert(#normalized_contracts==3 and normalized_contracts.claimed[c1[1].id])
+assert(normalized_contracts.progress[c1[1].id]==target)
+local bad_contracts=contracts.normalize({claimed="bad",progress={x=-4}, {id="not_a_contract"}})
+assert(#bad_contracts==0 and bad_contracts.progress.x==0)
 
 -- Difficulty unlocks and scaling remain bounded and monotonic.
 local meta={best_level=8,boss_kills=10,deepest_room=8}
@@ -50,6 +61,19 @@ assert(endless.hp<=5 and endless.damage<=3 and endless.reward<=3)
 local route=dungeon.generate(901,2);route.endless=true
 local next_index,ok=dungeon.advance(route,2,1)
 assert(ok and next_index==3 and #route==3 and route[3].id==route[2].branches[1])
+local marathon=dungeon.generate(777,8);marathon.endless=true
+local previous
+for index=1,100 do
+ if index>1 then
+  local choice=(index%2)+1
+  local next_room,advanced=dungeon.advance(marathon,index-1,choice)
+  assert(advanced and next_room==index)
+  assert(marathon[index].id==marathon[index-1].branches[choice])
+ end
+ assert(marathon[index] and marathon[index].layout and marathon[index].seed)
+ previous=marathon[index].id
+end
+assert(#marathon==100)
 
 -- Three two-piece equipment sets add their bonuses only when both pieces are owned.
 local e=evolution.new()
@@ -61,15 +85,35 @@ assert(sets.pyre and not sets.glacial and not sets.tempest)
 local stats=evolution.item_stats(e)
 local single=evolution.new();evolution.add_item(single,catalog.ash_crown)
 assert(stats.damage>evolution.item_stats(single).damage and stats.fire>evolution.item_stats(single).fire)
+local all_sets=evolution.new()
+for _,id in ipairs({"ash_crown","ember_soul","frost_lens","glacial_heart","storm_quill","storm_circuit"}) do assert(evolution.add_item(all_sets,catalog[id])) end
+local all_bonus=evolution.item_stats(all_sets)
+local set_flags=evolution.set_bonuses(all_sets)
+assert(set_flags.pyre and set_flags.glacial and set_flags.tempest)
+assert(all_bonus.damage<1.8 and all_bonus.fire<1.5 and all_bonus.ice<1.5 and all_bonus.lightning<1.5 and all_bonus.chain<=2)
 
 -- Inherited traits grow slowly and stay capped.
 local profile=save.defaults()
 local earned=select(2,save.record_run(profile,3600,12,{bosses=6}))
-assert(earned==3 and profile.meta.legacy.points==3 and profile.meta.legacy.runs==1)
+assert(earned==1 and profile.meta.legacy.points==1 and profile.meta.legacy.runs==1)
 local bonus=legacy.bonuses(profile.meta)
 assert(bonus.damage>=1 and bonus.max_hp>=0)
 for i=1,20 do save.record_run(profile,3600,20,{bosses=6}) end
-assert(profile.meta.legacy.power<=10 and profile.meta.legacy.vitality<=10 and profile.meta.legacy.fortune<=10 and profile.meta.legacy.points<=30)
+assert(profile.meta.legacy.power<=10 and profile.meta.legacy.vitality<=10 and profile.meta.legacy.fortune<=10 and profile.meta.legacy.points==21)
+local long_term={legacy=legacy.defaults()}
+for i=1,50 do
+ local seconds=(i%3==0) and 1200 or 300
+ local bosses=(i%3==1) and 3 or 0
+ local gained=legacy.complete(long_term,{seconds=seconds,bosses=bosses})
+ assert(gained==1 or i>30)
+ local l=long_term.legacy
+ assert(l.points==math.min(i,30) and l.power<=10 and l.vitality<=10 and l.fortune<=10)
+ assert(l.power+l.vitality+l.fortune==l.points)
+end
+assert(long_term.legacy.points==30)
+local short_run={legacy=legacy.defaults()}
+for i=1,20 do assert(legacy.complete(short_run,{seconds=1199,bosses=2})==0) end
+assert(short_run.legacy.points==0)
 
 -- Boss silhouettes have distinct data-driven shapes and deterministic animation poses.
 local ids={"regrowth","inferno","frost","storm"}
