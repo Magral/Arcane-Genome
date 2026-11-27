@@ -70,6 +70,8 @@ end
 function M.claim(state)
  if not M.ready(state) then return nil,"not_ready" end
  local npc=state.active;local chain=chains[npc];local q=M.current(state)
+ state.claimed=type(state.claimed)=="table" and state.claimed or {}
+ if state.claimed[q.id] then return nil,"already_claimed" end
  local reward={};for k,v in pairs(q.reward or {}) do reward[k]=v end
  state.claimed[q.id]=true
  if state.stage==1 then state.stage=2;state.progress={};return reward,"next_stage" end
