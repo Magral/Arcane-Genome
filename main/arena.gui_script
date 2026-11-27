@@ -710,9 +710,10 @@ function init(self)
 end
 function update(self,dt)
     self.time=self.time+dt
-    self.run_elapsed=self.run_elapsed+dt
-    self.profile.meta.total_run_seconds=(self.profile.meta.total_run_seconds or 0)+dt
-    self.profile.meta.best_run_seconds=math.max(self.profile.meta.best_run_seconds or 0,self.run_elapsed)
+    if not self.run_saved then
+        self.run_elapsed=self.run_elapsed+dt
+        self.profile.meta.total_run_seconds=(self.profile.meta.total_run_seconds or 0)+dt
+    end
     self.autosave_timer=self.autosave_timer-dt
     if self.autosave_timer<=0 then persist_profile(self);self.autosave_timer=10 end
     if self.progress.choices then return end
@@ -826,7 +827,7 @@ function update(self,dt)
     gui.set_text(self.material_label,"C "..mats.cinder.."  F "..mats.frost.."  S "..mats.storm.."  P "..mats.prism)
     if self.last_drop then gui.set_text(self.status_label,"+"..self.last_drop.xp.." XP  "..(self.last_drop.item and self.last_drop.item.name or "геноматериалы")) end
     if self.player_hp<=0 and not self.run_saved then
-        if self.run_elapsed>=1800 then self.profile.meta.long_runs=(self.profile.meta.long_runs or 0)+1 end
+        save_profile.record_run(self.profile,self.run_elapsed,self.route_index)
         gui.set_text(self.title,"DEFEATED  /  TAP TO RESTART")
         persist_profile(self)
         self.run_saved=true
