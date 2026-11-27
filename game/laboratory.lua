@@ -8,7 +8,7 @@ local hybrid_recipes={
 }
 function M.tree()
  local rows={}
- for _,r in ipairs(evolution.recipe_list()) do rows[#rows+1]={generation=1,result=r.result,parents={r.a,r.b}} end
+ for _,r in ipairs(evolution.recipe_list()) do rows[#rows+1]={generation=0,result=r.result,parents={r.a,r.b}} end
  for _,r in ipairs(evolution.crossbreed_recipes()) do rows[#rows+1]={generation=r.generation or 1,result=r.result,parents={r.a,r.b}} end
  return rows
 end
