@@ -24,7 +24,6 @@ function M.apply_enemy(enemy,id)
  enemy.max_hp=math.max(1,math.floor(enemy.max_hp*data.enemy_hp))
  enemy.hp=enemy.max_hp
  enemy.speed=enemy.speed*data.enemy_speed
- enemy.base_speed=enemy.speed
  enemy.biome=id
  enemy.biome_loot=data.loot
  return enemy
