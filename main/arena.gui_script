@@ -52,6 +52,7 @@ local ELEMENTS = {
 local function spawn_projectile(self, target)
     local element = ELEMENTS[self.element]
     local item_stats=evolution.item_stats(self.evolution)
+    local gene_stats=evolution.gene_stats(self.evolution)
     local spell_element=({"fire","ice","lightning"})[self.element]
     local branch=evolution.branch_stats(spell_element,self.evolution.branches[spell_element])
     local synergy_damage=1
@@ -81,7 +82,7 @@ local function spawn_projectile(self, target)
     local halo = circle(start, 15, element.glow)
     self.projectiles[#self.projectiles + 1] = {
         node=node, halo=halo, pos=start, dir=aim/length,
-        speed=self.element_stats[self.element].speed, damage=self.element_stats[self.element].damage*self.progress.damage*(1+(self.meta.research.power or 0)*0.04)*item_stats.damage*(item_stats[spell_element] or 1)*(branch and branch.damage or 1)*synergy_damage*synergy_element,
+        speed=self.element_stats[self.element].speed, damage=self.element_stats[self.element].damage*self.progress.damage*(1+(self.meta.research.power or 0)*0.04)*item_stats.damage*gene_stats.damage*(item_stats[spell_element] or 1)*(gene_stats[spell_element] or 1)*(branch and branch.damage or 1)*synergy_damage*synergy_element,
         life=1.7, target=target, element=self.element, chain_jumps=2+synergy_jumps+(branch and (branch.jumps or 0) or 0), branch=branch, hit_radius=22*(branch and (branch.radius or 1) or 1), synergy_slow=synergy_slow
     }
     for i=1,5 do spawn_particle(self,start.x,start.y,element.glow,70) end
@@ -156,7 +157,7 @@ local function award_enemy(self,enemy)
     enemy.rewarded=true
     self.kills=self.kills+1
     self.pending_kills=self.pending_kills+1
-    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or 0),enemy.kind,self.progress.loot_bonus)
+    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or 0),enemy.kind,self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.5)
     if progression.add_xp(self.progress,drop.xp) then
         for ci,choice in ipairs(progression.roll_choices(self.progress)) do
             gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\n"..choice.description)
@@ -184,6 +185,7 @@ function init(self)
     self.target=v(0,0)
     self.moving=false
     self.time=0
+    self.autosave_timer=10
     self.cast_timer=0.35
     self.element=1
     self.player_hp=100
@@ -200,7 +202,8 @@ function init(self)
     evolution.activate_synergies(self.evolution,owned)
     self.meta=self.profile.meta
     self.meta.research=self.meta.research or {power=0,vitality=0,fortune=0}
-    self.player_max_hp=100+(self.meta.research.vitality or 0)*5
+    self.gene_hp_bonus=evolution.gene_stats(self.evolution).hp
+    self.player_max_hp=100+(self.meta.research.vitality or 0)*5+self.gene_hp_bonus
     self.player_hp=self.player_max_hp
     self.meta.total_runs=self.meta.total_runs+1
     self.pending_kills=0
@@ -264,6 +267,8 @@ function init(self)
 end
 function update(self,dt)
     self.time=self.time+dt
+    self.autosave_timer=self.autosave_timer-dt
+    if self.autosave_timer<=0 then persist_profile(self);self.autosave_timer=10 end
     if self.progress.choices then return end
     local delta=self.target-self.world
     local distance=vmath.length(delta)
@@ -374,9 +379,10 @@ function update(self,dt)
     if self.cast_timer<=0 then
         local current=self.element
         local item_stats=evolution.item_stats(self.evolution)
+        local gene_stats=evolution.gene_stats(self.evolution)
         local spell_element=({"fire","ice","lightning"})[current]
         local branch=evolution.branch_stats(spell_element,self.evolution.branches[spell_element])
-        self.cast_timer=self.element_stats[current].cooldown*self.progress.cooldown/(item_stats.rate or 1)/(branch and (branch.rate or 1) or 1)
+        self.cast_timer=self.element_stats[current].cooldown*self.progress.cooldown/(item_stats.rate or 1)/(gene_stats.rate or 1)/(branch and (branch.rate or 1) or 1)
         local target=nearest_enemy(self)
         if target then
             spawn_projectile(self,target)
