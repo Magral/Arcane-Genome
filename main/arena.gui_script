@@ -129,6 +129,10 @@ local function apply_enemy_modifiers(enemy,biome_id)
     enemy.max_hp=enemy.base_hp or enemy.max_hp
     enemy.speed=enemy.base_speed or enemy.speed
     if enemy.mutation_id then mutations.apply(enemy,enemy.mutation_id) end
+    local room_stats=dungeon.room_stats(self.route_room)
+    enemy.max_hp=math.max(1,math.floor(enemy.max_hp*room_stats.enemy_hp))
+    enemy.hp=enemy.max_hp
+    enemy.speed=enemy.speed*room_stats.enemy_speed
     biome_system.apply_enemy(enemy,biome_id)
 end
 local function make_enemies(self)
@@ -175,6 +179,13 @@ local function shift_biome(self)
     local next_biome=biome_system.roll(self.seed+self.kills*97,self.biome)
     self.biome=next_biome.id
     self.meta.biomes_seen[self.biome]=true
+    for _,enemy in ipairs(self.enemies) do
+        if enemy.kind~="boss" and enemy.alive then
+            local ratio=enemy.max_hp>0 and enemy.hp/enemy.max_hp or 1
+            apply_enemy_modifiers(enemy,self.biome)
+            enemy.hp=math.max(1,enemy.max_hp*ratio)
+        end
+    end
     for _,enemy in ipairs(self.enemies) do
         if enemy.kind~="boss" and enemy.alive then
             local ratio=enemy.max_hp>0 and enemy.hp/enemy.max_hp or 1
@@ -249,7 +260,8 @@ local function award_enemy(self,enemy)
     self.kills=self.kills+1
     self.pending_kills=self.pending_kills+1
     local relic_stats=evolution.item_stats(self.evolution)
-    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or enemy.kind=="boss" and 900 or 0),enemy.kind,self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2+relic_stats.fortune+biome_system.reward_bonus(self.biome)+mutations.reward_bonus(enemy))
+    local room_stats=dungeon.room_stats(self.route_room)
+    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or enemy.kind=="boss" and 900 or 0),enemy.kind,(self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2+relic_stats.fortune+biome_system.reward_bonus(self.biome)+mutations.reward_bonus(enemy))*room_stats.reward)
     if progression.add_xp(self.progress,drop.xp) then
         for ci,choice in ipairs(progression.roll_choices(self.progress)) do
             gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\n"..choice.description)
@@ -668,9 +680,19 @@ function update(self,dt)
     end
     if self.kills>0 and self.kills%5==0 and self.last_route_kill~=self.kills then
         self.last_route_kill=self.kills
-        self.route_index=math.min(#self.route,self.route_index+1)
+        self.route_index=dungeon.advance(self.route,self.route_index,(self.kills%2)+1)
         self.route_room=dungeon.current(self.route,self.route_index)
-        if self.route_label then gui.set_text(self.route_label,"КОМНАТА "..self.route_index.."/"..#self.route..": "..self.route_room.name) end
+        self.biome=self.route_room.biome
+        self.meta.biomes_seen[self.biome]=true
+        for _,enemy in ipairs(self.enemies) do
+            if enemy.kind~="boss" and enemy.alive then
+                local ratio=enemy.max_hp>0 and enemy.hp/enemy.max_hp or 1
+                apply_enemy_modifiers(enemy,self.biome)
+                enemy.hp=math.max(1,enemy.max_hp*ratio)
+            end
+        end
+        recolor_biome(self)
+        if self.route_label then gui.set_text(self.route_label,"КОМНАТА "..self.route_index.."/"..#self.route..": "..self.route_room.name.."  ["..self.route_room.biome.."]") end
     end
     if self.kills>=self.next_biome_kill then
         self.next_biome_kill=self.next_biome_kill+20
