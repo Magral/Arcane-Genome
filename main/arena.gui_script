@@ -393,6 +393,8 @@ local function update_room_interactions(self)
     for _,kind in ipairs({"chest","event"}) do
         if dungeon.claim_point(self.active_room or self.route_room,kind,self.world.x,self.world.y,34) then grant_room_reward(self,kind) end
     end
+    local npc=dungeon.claim_point(self.active_room or self.route_room,"npc",self.world.x,self.world.y,38)
+    if npc then open_quest_npc(self,npc.npc_id or "archivist") end
     update_room_geometry(self)
 end
 local function enter_route_room(self,choice)
@@ -400,6 +402,8 @@ local function enter_route_room(self,choice)
     if not ok then return false end
     self.route_index=index
     self.route_room=dungeon.current(self.route,index)
+    contract_system.record(self.contracts,"rooms",1)
+    quest_system.record(self.quests,"rooms",1)
     self.active_room=self.route_room
     if self.route_room.rare then self.rare_boss_pending=true end
     self.secret_room_active=false
@@ -681,6 +685,13 @@ function init(self)
     self.boss_alive=false
     self.progress=progression.new(self.seed)
     self.profile=save_profile.load()
+    self.quests=quest_system.new(self.profile.quests)
+    self.contracts=self.profile.contracts and self.profile.contracts.list and self.profile.contracts or contract_system.generate(self.seed,3)
+    self.profile.contracts=self.contracts
+    self.run_difficulty=self.profile.meta.selected_difficulty or "normal"
+    if not run_modes.unlocked(self.profile.meta,self.run_difficulty) then self.run_difficulty="normal" end
+    self.difficulty_scale=run_modes.scale(self.run_difficulty,0)
+    self.route.endless=self.run_difficulty=="endless"
     self.evolution=self.profile.evolution
     self.evolution.synergies={}
     local owned={}
@@ -691,13 +702,14 @@ function init(self)
     self.meta.boss_kills=self.meta.boss_kills or 0
     self.meta.biomes_seen=self.meta.biomes_seen or {}
     self.meta.biomes_seen[self.biome]=true
-    self.equipment_hp_bonus=evolution.gene_stats(self.evolution).hp*evolution.item_stats(self.evolution).genesis+evolution.item_stats(self.evolution).hp
+    self.legacy_bonus=legacy_system.bonuses(self.meta)
+    self.equipment_hp_bonus=evolution.gene_stats(self.evolution).hp*evolution.item_stats(self.evolution).genesis+evolution.item_stats(self.evolution).hp+self.legacy_bonus.max_hp
     self.player_max_hp=100+(self.meta.research.vitality or 0)*5+self.equipment_hp_bonus
     self.player_hp=self.player_max_hp
     self.meta.total_runs=self.meta.total_runs+1
-    if not self.contracts or not self.contracts[1] then self.contracts=contract_system.generate(self.seed,3) end
     self.pending_kills=0
     self.kills=0
+    self.run_bosses=0
     self.element_stats={}
     self.mutations={}
     local gene_names={"fire","ice","lightning"}
@@ -747,6 +759,10 @@ function init(self)
     end
     self.status_label=gui.new_text_node(v(18,96),"")
     gui.set_color(self.status_label,c(0.75,0.85,1))
+    self.quest_button=gui.new_text_node(v(78,h-54),"[ NPC ]")
+    self.contract_button=gui.new_text_node(v(178,h-54),"[ КОНТРАКТЫ ]")
+    self.difficulty_label=gui.new_text_node(v(190,h-108),"СЛОЖНОСТЬ: "..run_modes.get(self.run_difficulty).name)
+    gui.set_color(self.quest_button,c(0.55,0.95,0.82));gui.set_color(self.contract_button,c(1,0.78,0.36));gui.set_color(self.difficulty_label,c(1,0.65,0.5))
     self.recipe_index=1
     self.evolution_label=gui.new_text_node(v(w*0.5,22),"RECIPE | CRAFT | CROSS | EVOLVE")
     gui.set_color(self.evolution_label,c(0.55,0.95,0.82))
@@ -789,6 +805,7 @@ end
 function update(self,dt)
     self.time=self.time+dt
     if not self.run_saved then
+        contract_system.record(self.contracts,"minutes",dt/60)
         self.run_elapsed=self.run_elapsed+dt
         self.profile.meta.total_run_seconds=(self.profile.meta.total_run_seconds or 0)+dt
     end
@@ -894,7 +911,7 @@ function update(self,dt)
                 end
             end
             evolution.add_materials(self.evolution,item.materials)
-            if item.item then evolution.add_item(self.evolution,item.item);refresh_gene_health(self) end
+            if item.item then evolution.add_item(self.evolution,item.item);contract_system.record(self.contracts,"relics",1);quest_system.record(self.quests,"relics",1);refresh_gene_health(self) end
             save_profile.award_meta_xp(self.profile,item.xp)
             persist_profile(self)
             gui.delete_node(item.node);gui.delete_node(item.core)
@@ -1092,7 +1109,7 @@ function on_input(self,action_id,action)
             end
             return true
         end
-        if action.y>self.h-62 and action.x>115 and action.x<290 then
+        if action.y>self.h-130 and action.y<self.h-75 and action.x>115 and action.x<290 then
             local unlocked=run_modes.list(self.meta);local index=1
             for i,id in ipairs(unlocked) do if id==self.run_difficulty then index=i end end
             self.run_difficulty=unlocked[index%#unlocked+1];self.profile.meta.selected_difficulty=self.run_difficulty
