@@ -10,7 +10,7 @@ local function copy(value,depth)
  return out
 end
 local function defaults()
- return {version=M.VERSION,meta={total_runs=0,total_kills=0,total_xp=0,best_level=1,total_run_seconds=0,best_run_seconds=0,long_runs=0,deepest_room=1,lab_points=0,research={power=0,vitality=0,fortune=0},boss_kills=0,biomes_seen={}},evolution={materials={cinder=0,frost=0,storm=0,prism=0},genes={},synergies={},branches={},items={},crafted=0},unlocked={}}
+ return {version=M.VERSION,meta={total_runs=0,total_kills=0,total_xp=0,best_level=1,total_run_seconds=0,best_run_seconds=0,long_runs=0,deepest_room=1,lab_points=0,research={power=0,vitality=0,fortune=0},legacy=legacy.defaults(),boss_kills=0,biomes_seen={}},quests={active=nil,branch=nil,stage=0,progress={},completed={},claimed={}},contracts={claimed={},progress={}},difficulty="normal",evolution={materials={cinder=0,frost=0,storm=0,prism=0},genes={},synergies={},branches={},items={},crafted=0},unlocked={}}
 end
 local function valid_number(v,lo,hi)
  return type(v)=="number" and v==v and v>=lo and v<=hi
@@ -23,7 +23,7 @@ local function normalize(data)
   local lo=(k=="best_level" or k=="deepest_room") and 1 or 0
   if valid_number(meta[k],lo,1000000000) then p.meta[k]=math.floor(meta[k]) end
  end
- local research=type(meta.research)=="table" and meta.research or {}
+ local research=type(meta.research)=="table" and meta.research or {}\n p.meta.legacy=legacy.normalize(meta.legacy)\n if meta.selected_difficulty=="normal" or meta.selected_difficulty=="hard" or meta.selected_difficulty=="nightmare" or meta.selected_difficulty=="endless" then p.meta.selected_difficulty=meta.selected_difficulty end
  for _,k in ipairs({"power","vitality","fortune"}) do
   if valid_number(research[k],0,5) then p.meta.research=p.meta.research or {};p.meta.research[k]=math.floor(research[k]) end
  end
@@ -57,7 +57,7 @@ local function normalize(data)
   end
  end
  if valid_number(e.crafted,0,1000000) then p.evolution.crafted=math.floor(e.crafted) end
- p.unlocked=type(data.unlocked)=="table" and copy(data.unlocked) or {}
+ p.unlocked=type(data.unlocked)=="table" and copy(data.unlocked) or {}\n if type(data.quests)=="table" then\n  local q=data.quests;p.quests.active=type(q.active)=="string" and q.active or nil;p.quests.branch=type(q.branch)=="string" and q.branch or nil\n  p.quests.stage=valid_number(q.stage,0,2) and math.floor(q.stage) or 0\n  for _,field in ipairs({"progress","completed","claimed"}) do if type(q[field])=="table" then p.quests[field]=copy(q[field]) end end\n end\n if type(data.contracts)=="table" then\n  for _,field in ipairs({"claimed","progress"}) do if type(data.contracts[field])=="table" then p.contracts[field]=copy(data.contracts[field]) end end\n  if type(data.contracts.list)=="table" then p.contracts.list=copy(data.contracts.list) end\n end\n if data.difficulty=="normal" or data.difficulty=="hard" or data.difficulty=="nightmare" or data.difficulty=="endless" then p.difficulty=data.difficulty end
  local seen=type(meta.biomes_seen)=="table" and meta.biomes_seen or {}
  for _,id in ipairs({"verdant","ashen","glacial","storm"}) do
   p.meta.biomes_seen[id]=seen[id]==true
