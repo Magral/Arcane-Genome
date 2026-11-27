@@ -91,7 +91,7 @@ function M.research(profile,id)
 end
 function M.research_effects(profile)
  local research=profile.meta.research or {}
- return {damage=1+(research.power or 0)*0.04,max_hp=(research.vitality or 0)*5,loot_bonus=(research.fortune or 0)*0.5}
+ return {damage=1+(research.power or 0)*0.04,max_hp=(research.vitality or 0)*5,loot_bonus=(research.fortune or 0)*0.2}
 end
 function M.summary(state)
  local owned,genes=0,0
