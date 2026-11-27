@@ -262,6 +262,26 @@ local function grant_room_reward(self,kind)
     elseif kind=="secret" then
         mats.prism=2;mats.cinder=1;mats.frost=1;mats.storm=1
         self.last_evolution="Секретная камера: редкая генетическая призма"
+    elseif room.event_id=="merchant" then
+        local inventory=self.evolution.materials
+        if (inventory.cinder or 0)>=6 then
+            inventory.cinder=inventory.cinder-6;mats.prism=1
+            self.last_evolution="Торговец: 6 пепла обменены на призму"
+        else
+            mats.cinder=2;self.last_evolution="Торговец: подарок путнику"
+        end
+    elseif room.event_id=="altar" then
+        local inventory=self.evolution.materials
+        if (inventory.storm or 0)>=4 then
+            inventory.storm=inventory.storm-4
+            self.player_hp=math.min(self.player_max_hp,self.player_hp+math.floor(self.player_max_hp*0.4))
+            mats.prism=1;self.last_evolution="Алтарь: исцеление и призма за 4 грозовых ресурса"
+        else
+            mats.storm=1;self.last_evolution="Алтарь: малое благословение"
+        end
+    elseif room.event_id=="wanderer" then
+        mats.frost=3;mats.storm=2
+        self.last_evolution="Странник поделился генетическими ресурсами"
     elseif room.event_id=="healing_spring" then
         self.player_hp=math.min(self.player_max_hp,self.player_hp+math.floor(self.player_max_hp*0.3))
         mats.frost=2;self.last_evolution="Источник регенерации: восстановлено 30% здоровья"
