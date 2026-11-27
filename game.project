@@ -1,0 +1,15 @@
+[project]
+title = Arcane Genome
+version = 0.1.0
+
+[bootstrap]
+main_collection = /main/main.collectionc
+
+[display]
+width = 720
+height = 1280
+high_dpi = 1
+
+[android]
+package = com.magral.arcanegenome
+version_code = 1
