@@ -9,6 +9,7 @@ local save_profile = require "game.save"
 local laboratory = require "game.laboratory"
 local biome_system = require "game.biome"
 local boss_system = require "game.boss"
+local persist_profile
 local MOVE_SPEED = 230
 local MAX_PARTICLES = 72
 local TILE = 74
@@ -205,7 +206,7 @@ local function nearest_enemy(self)
     end
     return best
 end
-local function persist_profile(self)
+persist_profile=function(self)
     self.profile.evolution=save_profile.copy(self.evolution)
     self.profile.meta.best_level=math.max(self.profile.meta.best_level,self.progress.level)
     self.profile.meta.total_kills=self.profile.meta.total_kills+self.pending_kills
