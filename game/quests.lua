@@ -11,7 +11,31 @@ local chains={
   final={id="deep",name="За гранью карты",goal={rooms=12},reward={prism=4,lab_points=2,xp=350}}}
 }
 local function fresh() return {active=nil,branch=nil,stage=0,progress={},completed={},claimed={}} end
-function M.new(state) return state or fresh() end
+function M.new(state)
+ local out=fresh()
+ if type(state)~="table" then return out end
+ if chains[state.active] then out.active=state.active end
+ if type(state.branch)=="string" and #state.branch<=48 then out.branch=state.branch end
+ if state.stage==1 or state.stage==2 then out.stage=state.stage end
+ if not out.active then out.branch=nil;out.stage=0 end
+ for _,field in ipairs({"completed","claimed"}) do
+  if type(state[field])=="table" then
+   for npc,value in pairs(state[field]) do if chains[npc] and value==true then out[field][npc]=true end end
+  end
+ end
+ if type(state.progress)=="table" then
+  for key,value in pairs(state.progress) do
+   local n=tonumber(value)
+   if type(key)=="string" and #key<=32 and n and n==n then out.progress[key]=math.max(0,math.min(1000000,n)) end
+  end
+ end
+ if out.active then
+  local valid=false
+  for _,branch in ipairs(chains[out.active].branches) do if branch.id==out.branch then valid=true end end
+  if out.stage==1 and not valid then out.active=nil;out.branch=nil;out.stage=0;out.progress={} end
+ end
+ return out
+end
 function M.catalog() return chains end
 function M.offer(state,npc)
  local chain=chains[npc];if not chain then return nil,"unknown_npc" end
@@ -33,8 +57,11 @@ function M.current(state)
  return state.stage==1 and (function() for _,b in ipairs(chain.branches) do if b.id==state.branch then return b end end end)() or chain.final
 end
 function M.record(state,kind,amount)
- if not state.active then return false end
- state.progress[kind]=(state.progress[kind] or 0)+math.max(0,amount or 0)
+ local q=M.current(state)
+ if not q or type(kind)~="string" or not q.goal[kind] then return false end
+ local n=tonumber(amount) or 0
+ if n~=n or n<0 then return false end
+ state.progress[kind]=math.min(q.goal[kind],(state.progress[kind] or 0)+n)
  return M.ready(state)
 end
 function M.ready(state)
@@ -45,7 +72,8 @@ end
 function M.claim(state)
  if not M.ready(state) then return nil,"not_ready" end
  local npc=state.active;local chain=chains[npc];local q=M.current(state)
- local reward=q.reward
+ local reward={};for k,v in pairs(q.reward or {}) do reward[k]=v end
+ state.claimed[q.id]=true
  if state.stage==1 then state.stage=2;state.progress={};return reward,"next_stage" end
  state.completed[npc]=true;state.active=nil;state.branch=nil;state.stage=0;state.progress={}
  return reward,"completed"
