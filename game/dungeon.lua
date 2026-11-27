@@ -9,6 +9,8 @@ local templates={
  {id="rift",name="Разлом стихий",enemy_hp=1.0,enemy_speed=1.0,reward=1.65,kind="elite"},
  {id="vault",name="Забытое хранилище",enemy_hp=0.96,enemy_speed=0.94,reward=1.9,kind="treasure"}
 }
+local template_by_id={}
+for _,entry in ipairs(templates) do template_by_id[entry.id]=entry end
 local function rng(seed)
  local s=(math.floor(seed)*69621)%2147483647
  if s<=0 then s=s+2147483646 end
@@ -79,28 +81,71 @@ local function layout(seed,template)
  room.width_units=(W-2)*TILE;room.height_units=(H-2)*TILE
  return room
 end
+local function make_entry(template,index,seed,random)
+ local biome=biomes[math.floor(random()*#biomes)+1]
+ local room_seed=math.floor(random()*2147483646)+1
+ local room=layout(room_seed,template)
+ local branches={}
+ local first=math.floor(random()*#templates)+1
+ local second=math.floor(random()*(#templates-1))+1
+ if second>=first then second=second+1 end
+ branches[1]=templates[first].id;branches[2]=templates[second].id
+ return {index=index,id=template.id,name=template.name,kind=template.kind,biome=biome,enemy_hp=template.enemy_hp,enemy_speed=template.enemy_speed,reward=template.reward,branches=branches,seed=room_seed,layout=room,event_id=room.event_id}
+end
 function M.generate(seed,length)
  local random=rng(seed);local route={}
  for i=1,(length or 8) do
   local template=templates[math.floor(random()*#templates)+1]
-  local biome=biomes[math.floor(random()*#biomes)+1]
-  local room_seed=math.floor(random()*2147483646)+1
-  local room=layout(room_seed,template)
-  local branches={}
-  for j=1,2 do branches[j]=templates[math.floor(random()*#templates)+1].id end
-  route[i]={index=i,id=template.id,name=template.name,kind=template.kind,biome=biome,enemy_hp=template.enemy_hp,enemy_speed=template.enemy_speed,reward=template.reward,branches=branches,seed=room_seed,layout=room,event_id=room.event_id}
+  route[i]=make_entry(template,i,seed+i*7919,random)
  end
  return route
 end
 function M.current(route,index) return route and route[math.max(1,math.min(#route,index or 1))] or nil end
 function M.advance(route,index,choice)
- if not route or (index or 1)>=#route then return index or 1,false end
- local current=route[index or 1];local wanted=current and current.branches and current.branches[choice]
- if not wanted then return index or 1,false end
- local next_index=(index or 1)+1
- for i=next_index,#route do if route[i].id==wanted then next_index=i;break end end
- return math.min(#route,next_index),true
+ index=index or 1
+ if not route or index>=#route or (choice~=1 and choice~=2) then return index,false end
+ local current=route[index];local wanted=current and current.branches and current.branches[choice]
+ local next_index=index+1
+ if not wanted or not template_by_id[wanted] then return index,false end
+ -- The selected branch becomes the actual next room, not merely a label.
+ if route[next_index].id~=wanted then
+  local seed=(current.seed*48271+choice*104729+index*7919)%2147483647
+  if seed<=0 then seed=seed+2147483646 end
+  local random=rng(seed)
+  route[next_index]=make_entry(template_by_id[wanted],next_index,seed,random)
+ end
+ return next_index,true
 end
+function M.long_run_scale(kills,level)
+ local depth=math.max(0,math.floor((kills or 0)/25))
+ local hp=math.min(2.2,1+depth*0.075)
+ local damage=math.min(1.65,1+math.floor((kills or 0)/30)*0.055)
+ local speed=math.min(1.28,1+depth*0.018)
+ local reward=1+math.min(0.35,math.floor((kills or 0)/40)*0.05)
+ return {hp=hp,damage=damage,speed=speed,reward=reward,level=math.max(1,level or 1)}
+end
+function M.nearest_walkable(room,x,y,max_radius)
+ local layout=room and (room.layout or room)
+ if not layout then return x,y end
+ if M.is_walkable(layout,x,y,12) then return x,y end
+ max_radius=max_radius or 8
+ for radius=1,max_radius do
+  for gx=-radius,radius do
+   for _,gy in ipairs({-radius,radius}) do
+    local px,py=(gx* TILE),(gy*TILE)
+    if M.is_walkable(layout,px,py,12) then return px,py end
+   end
+  end
+  for gy=-radius+1,radius-1 do
+   for _,gx in ipairs({-radius,radius}) do
+    local px,py=(gx*TILE),(gy*TILE)
+    if M.is_walkable(layout,px,py,12) then return px,py end
+   end
+  end
+ end
+ return 0,0
+end
+function M.branch_options(room) return room and room.branches or {} end
 function M.room_stats(room)
  if not room then return {enemy_hp=1,enemy_speed=1,reward=1} end
  return {enemy_hp=room.enemy_hp or 1,enemy_speed=room.enemy_speed or 1,reward=room.reward or 1}
