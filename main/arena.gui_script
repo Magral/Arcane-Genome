@@ -290,14 +290,6 @@ local function grant_room_reward(self,kind)
         gui.set_enabled(self.service_title,true)
         gui.set_enabled(self.service_actions,true)
         gui.set_text(self.service_title,"ТОРГОВЕЦ\n6 пепла → 1 призма | 4 льда → 1 призма")
-        return
-        local inventory=self.evolution.materials
-        if (inventory.cinder or 0)>=6 then
-            inventory.cinder=inventory.cinder-6;mats.prism=1
-            self.last_evolution="Торговец: 6 пепла обменены на призму"
-        else
-            mats.cinder=2;self.last_evolution="Торговец: подарок путнику"
-        end
     elseif room.event_id=="altar" then
         self.service_open="altar"
         self.last_evolution="ГЕНЕТИЧЕСКИЙ АЛТАРЬ: выбери благословение"
@@ -305,15 +297,6 @@ local function grant_room_reward(self,kind)
         gui.set_enabled(self.service_title,true)
         gui.set_enabled(self.service_actions,true)
         gui.set_text(self.service_title,"ГЕНЕТИЧЕСКИЙ АЛТАРЬ\n4 грозы → исцеление + призма | 6 пепла → +20 max HP")
-        return
-        local inventory=self.evolution.materials
-        if (inventory.storm or 0)>=4 then
-            inventory.storm=inventory.storm-4
-            self.player_hp=math.min(self.player_max_hp,self.player_hp+math.floor(self.player_max_hp*0.4))
-            mats.prism=1;self.last_evolution="Алтарь: исцеление и призма за 4 грозовых ресурса"
-        else
-            mats.storm=1;self.last_evolution="Алтарь: малое благословение"
-        end
     elseif room.event_id=="wanderer" then
         mats.frost=3;mats.storm=2
         self.last_evolution="Странник поделился генетическими ресурсами"
