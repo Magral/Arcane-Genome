@@ -218,7 +218,7 @@ end
 local function rebuild_room_geometry(self)
     for _,entry in ipairs(self.room_nodes or {}) do gui.delete_node(entry.node) end
     self.room_nodes={}
-    local layout=self.route_room and self.route_room.layout
+    local layout=self.active_room and self.active_room.layout or (self.route_room and self.route_room.layout)
     if not layout then return end
     for _,obstacle in ipairs(layout.obstacles or {}) do
         local node=box(room_screen(self,obstacle.x,obstacle.y),v(obstacle.w,obstacle.h),c(0.12,0.16,0.2))
@@ -268,14 +268,40 @@ local function grant_room_reward(self,kind)
     if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
 end
 local function update_room_interactions(self)
-    if dungeon.reveal_secret(self.route_room,self.world.x,self.world.y,96) then
-        self.last_evolution="Обнаружен скрытый проход!"
-        if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+    if not self.secret_room_active then
+        if dungeon.reveal_secret(self.route_room,self.world.x,self.world.y,96) then
+            self.last_evolution="Обнаружен скрытый проход!"
+            if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+        end
+        local chamber=dungeon.enter_secret(self.route_room,self.world.x,self.world.y,34)
+        if chamber then
+            self.secret_return={x=self.world.x,y=self.world.y}
+            self.secret_room_active=true
+            self.active_room={layout=chamber}
+            self.world=v(0,0);self.target=v(0,0)
+            self.last_evolution="Секретная камера обнаружена: исследуй тайник"
+            rebuild_room_geometry(self)
+            if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+            return
+        end
+    else
+        if dungeon.claim_point(self.active_room,"exit",self.world.x,self.world.y,36) then
+            dungeon.leave_secret(self.route_room)
+            self.secret_room_active=false
+            self.active_room=self.route_room
+            self.world=v(self.secret_return.x,self.secret_return.y)
+            self.target=self.world
+            evolution.add_materials(self.evolution,{cinder=1,frost=1,storm=1,prism=2})
+            self.last_evolution="Секретная камера исследована: +2 призмы"
+            rebuild_room_geometry(self)
+            persist_profile(self)
+            if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+            return
+        end
     end
     for _,kind in ipairs({"chest","event"}) do
-        if dungeon.claim_point(self.route_room,kind,self.world.x,self.world.y,34) then grant_room_reward(self,kind) end
+        if dungeon.claim_point(self.active_room or self.route_room,kind,self.world.x,self.world.y,34) then grant_room_reward(self,kind) end
     end
-    if dungeon.claim_secret(self.route_room,self.world.x,self.world.y,34) then grant_room_reward(self,"secret") end
     update_room_geometry(self)
 end
 local function enter_route_room(self,choice)
@@ -283,6 +309,8 @@ local function enter_route_room(self,choice)
     if not ok then return false end
     self.route_index=index
     self.route_room=dungeon.current(self.route,index)
+    self.active_room=self.route_room
+    self.secret_room_active=false
     self.biome=self.route_room.biome
     self.meta.biomes_seen[self.biome]=true
     self.world=v(0,0);self.target=v(0,0);self.route_choice_open=false
@@ -497,6 +525,8 @@ function init(self)
     self.route=dungeon.generate(self.seed,8)
     self.route_index=1
     self.route_room=dungeon.current(self.route,self.route_index)
+    self.active_room=self.route_room
+    self.secret_room_active=false
     self.biome=self.route_room.biome
     self.biome_data=biome_system.get(self.biome)
     self.next_boss_kill=12
@@ -793,7 +823,7 @@ function update(self,dt)
             end
         end
     end
-    if self.kills>0 and self.kills%5==0 and self.last_route_kill~=self.kills and self.route_index<#self.route then
+    if self.kills>0 and self.kills%5==0 and self.last_route_kill~=self.kills and self.route_index<#self.route and not self.secret_room_active then
         self.last_route_kill=self.kills
         open_route_choice(self)
     end
