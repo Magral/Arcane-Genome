@@ -47,6 +47,34 @@ end
 function M.recipe_list() return recipes end
 function M.crossbreed_recipes() return hybrids end
 function M.material_info(kind) return resource_info[kind] end
+local gene_catalog={
+ emberheart={name="Сердце пламени",element="Огонь",description="Усиливает огненный урон и горение",damage=0.06,fire=0.12},
+ glacier={name="Ледяное ядро",element="Лёд",description="Усиливает ледяной урон и замедление",damage=0.04,ice=0.14},
+ tempest={name="Ядро бури",element="Молния",description="Усиливает молнию и цепные разряды",damage=0.04,lightning=0.14},
+ prismatic={name="Призматический ген",element="Аркана",description="Повышает эффективность всех стихий",damage=0.05,rate=0.04},
+ thermal_heart={name="Термальное сердце",element="Огонь / лёд",description="Сочетает огонь и лёд в устойчивом ядре",damage=0.12,fire=0.08,ice=0.08},
+ phoenix_prism={name="Призма феникса",element="Огонь / аркана",description="Возрождающаяся призматическая энергия",damage=0.13,fire=0.14},
+ wildfire_storm={name="Штормовой пожар",element="Огонь / молния",description="Взрывная синергия горения и разрядов",damage=0.16,lightning=0.12},
+ crystal_aegis={name="Кристальный эгид",element="Лёд / аркана",description="Защитная кристаллическая оболочка",hp=8,ice=0.16},
+ thunderfrost={name="Грозомороз",element="Лёд / молния",description="Замедление с электрическими цепями",damage=0.12,lightning=0.12,ice=0.08},
+ arcane_conduit={name="Арканный проводник",element="Аркана / молния",description="Проводит энергию между целями",damage=0.12,rate=0.08},
+ astral_genesis={name="Астральный генезис",element="Астрал",description="Гибрид второго поколения: космическая мощь",damage=0.2,rate=0.1,hp=10},
+ aurora_phoenix={name="Полярный феникс",element="Огонь / лёд",description="Гибрид второго поколения: циклы жара и холода",damage=0.18,fire=0.12,ice=0.12},
+ tempest_aegis={name="Эгида бури",element="Молния / защита",description="Гибрид второго поколения: буря под защитой кристалла",damage=0.16,lightning=0.16,hp=12}
+}
+local synergy_catalog={
+ combustion={name="Катализ горения",description="Огонь и буря: +12% общего урона и +15% огненной силы"},
+ absolute_zero={name="Абсолютный ноль",description="Лёд и призма: сильнее замедление и +15% ледяной силы"},
+ overload={name="Перегрузка",description="Буря и призма: +10% урона и одна дополнительная цепь"},
+ trinity={name="Триединство",description="Три базовые стихии: +18% урона и +8% скорости атак"},
+ magma_storm={name="Магмовая буря",description="Термальное сердце и буря: +16% урона и +12% огня"},
+ polar_circuit={name="Полярный контур",description="Кристалл и грозомороз: +12% урона, льда и одна цепь"},
+ genesis_loop={name="Цикл генезиса",description="Феникс и проводник: +20% урона и +10% скорости"},
+ eclipse_crown={name="Корона затмения",description="Два гибрида второго поколения: +25% урона, +12% скорости и две цепи"},
+ world_seed={name="Семя мироздания",description="Эгида бури и генезис: +30% урона и +15 здоровья"}
+}
+function M.gene_info(id) return gene_catalog[id] end
+function M.synergy_info(id) return synergy_catalog[id] end
 function M.gene_generation(id)
  if id=="emberheart" or id=="glacier" or id=="tempest" or id=="prismatic" then return 0 end
  for _,r in ipairs(hybrids) do if r.result==id then return r.generation end end
@@ -109,6 +137,7 @@ function M.branch_stats(element,id)
  return nil
 end
 function M.roll_item(seed,luck)
+ luck=math.max(0,math.min(5,tonumber(luck) or 0))
  local random=rng(seed)
  local roll=random()
  local rarity=roll<0.012+(luck or 0)*0.01 and "legendary" or roll<0.08+(luck or 0)*0.02 and "epic" or roll<0.3+(luck or 0)*0.03 and "rare" or nil
@@ -127,6 +156,26 @@ function M.add_item(state,item)
  copy.level=math.max(1,math.min(5,math.floor(copy.level or 1)))
  state.items[#state.items+1]=copy
  return true
+end
+function M.item_upgrade_preview(state,index)
+ local item=state.items[index]
+ if not item then return nil,"unknown_relic" end
+ local before=M.item_stats(state)
+ local next_state={materials={},genes={},synergies={},branches={},items={},crafted=state.crafted}
+ for k,v in pairs(state.materials) do next_state.materials[k]=v end
+ for k,v in pairs(state.genes) do next_state.genes[k]=v end
+ for k,v in pairs(state.branches) do next_state.branches[k]=v end
+ for i,owned in ipairs(state.items) do
+  local clone={};for k,v in pairs(owned) do clone[k]=v end
+  next_state.items[i]=clone
+ end
+ local next_level=(next_state.items[index].level or 1)+1
+ if next_level>5 then return nil,"max_level" end
+ next_state.items[index].level=next_level
+ local after=M.item_stats(next_state)
+ local delta={}
+ for k,v in pairs(after) do delta[k]=v-(before[k] or 0) end
+ return {before=before,after=after,delta=delta,next_level=next_level}
 end
 function M.item_stats(state)
  local out={damage=1,rate=1,hp=0,fire=1,ice=1,lightning=1}
