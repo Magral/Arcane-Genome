@@ -112,7 +112,8 @@ local function nearest_enemy(self)
     local best, distance=nil,math.huge
     for _,enemy in ipairs(self.enemies) do
         if enemy.alive then
-            local d=math.sqrt(enemy.x*enemy.x+enemy.y*enemy.y)
+            local dx,dy=enemy.x-self.world.x,enemy.y-self.world.y
+            local d=math.sqrt(dx*dx+dy*dy)
             if d<distance then best,distance=enemy,d end
         end
     end
@@ -194,7 +195,7 @@ function update(self,dt)
     self.player_hit_cooldown=math.max(0,self.player_hit_cooldown-dt)
     for _,enemy in ipairs(self.enemies) do
         if enemy.alive then
-            local hit=combat.update_enemy(enemy,0,0,dt)
+            local hit=combat.update_enemy(enemy,self.world.x,self.world.y,dt)
             enemy.screen_pos=self.center+v(enemy.x-self.world.x*0.5,enemy.y-self.world.y*0.25)
             gui.set_position(enemy.node,enemy.screen_pos)
             gui.set_position(enemy.core,enemy.screen_pos+v(0,3))
@@ -254,7 +255,7 @@ function update(self,dt)
         if not enemy.alive then
             enemy.respawn=(enemy.respawn or 0)-dt
             if enemy.respawn<=0 then
-                enemy.x=math.random(-240,240);enemy.y=math.random(130,260)
+                enemy.x=self.world.x+math.random(-240,240);enemy.y=self.world.y+math.random(130,260)
                 enemy.hp=enemy.max_hp;enemy.alive=true;enemy.respawn=nil
             end
         end
