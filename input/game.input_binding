@@ -3,6 +3,6 @@ mouse_trigger {
   action: "touch"
 }
 touch_trigger {
-  input: TOUCH
+  input: TOUCH_MULTI
   action: "touch"
 }
