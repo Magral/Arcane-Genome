@@ -129,6 +129,8 @@ local function make_enemies(self)
         local y=120+(i%3)*58
         local kind=({"wisp","stalker","elite","wisp"})[i]
         local enemy=combat.spawn(x,y,kind=="elite" and 18 or 9,kind=="stalker" and 43 or kind=="elite" and 19 or 25,kind)
+        enemy.base_hp=enemy.max_hp
+        enemy.base_speed=enemy.speed
         biome_system.apply_enemy(enemy,self.biome)
         local tint=kind=="stalker" and c(0.9,0.3,0.28) or kind=="elite" and c(0.95,0.65,0.2) or c(0.42,0.18,0.62)
         enemy.node=gui.new_box_node(self.center+v(x,y),kind=="elite" and v(58,58) or v(46,46))
@@ -158,11 +160,22 @@ local function shift_biome(self)
     local next_biome=biome_system.roll(self.seed+self.kills*97,self.biome)
     self.biome=next_biome.id
     self.meta.biomes_seen[self.biome]=true
+    for _,enemy in ipairs(self.enemies) do
+        if enemy.kind~="boss" and enemy.alive then
+            local ratio=enemy.max_hp>0 and enemy.hp/enemy.max_hp or 1
+            enemy.max_hp=enemy.base_hp or enemy.max_hp
+            enemy.speed=enemy.base_speed or enemy.speed
+            biome_system.apply_enemy(enemy,self.biome)
+            enemy.hp=math.max(1,enemy.max_hp*ratio)
+        end
+    end
     recolor_biome(self)
     persist_profile(self)
 end
 local function spawn_boss(self)
     local enemy=boss_system.spawn(self.seed+self.kills*313,self.progress.level,self.biome)
+    enemy.base_hp=enemy.max_hp
+    enemy.base_speed=enemy.speed
     enemy.x=self.world.x+math.random(-170,170)
     enemy.y=self.world.y+math.random(180,260)
     biome_system.apply_enemy(enemy,self.biome)
@@ -475,12 +488,12 @@ function update(self,dt)
             if enemy.kind=="boss" then hit=boss_system.update(enemy,self.world.x,self.world.y,dt*slow)
             else hit=combat.update_enemy(enemy,self.world.x,self.world.y,dt*slow);enemy.speed=old_speed end
             local status_damage=effects.update(enemy,dt)
-            if status_damage>0 then combat.damage(enemy,status_damage*evolution.item_stats(self.evolution).burn) end
+            if status_damage>0 then combat.damage(enemy,status_damage*evolution.item_stats(self.evolution).burn*(enemy.kind=="boss" and boss_system.damage_multiplier(enemy) or 1)) end
             if not enemy.alive then award_enemy(self,enemy) end
             if enemy.effects and enemy.effects.burn then gui.set_color(enemy.node,c(1,0.32,0.08)) elseif enemy.effects and enemy.effects.freeze then gui.set_color(enemy.node,c(0.25,0.8,1)) elseif enemy.effects and enemy.effects.chain then gui.set_color(enemy.node,c(0.8,0.65,1)) end
             enemy.screen_pos=self.center+v(enemy.x-self.world.x*0.5,enemy.y-self.world.y*0.25)
             gui.set_position(enemy.node,enemy.screen_pos)
-            gui.set_position(enemy.hp_bg,enemy.screen_pos+v(0,24))
+            gui.set_position(enemy.hp_bg,enemy.screen_pos+v(0,enemy.kind=="boss" and 48 or 24))
             gui.set_position(enemy.hp_bar,enemy.screen_pos+v(0,enemy.kind=="boss" and 48 or 24))
             gui.set_size(enemy.hp_bar,v((enemy.kind=="boss" and 68 or 30)*(enemy.hp/enemy.max_hp),enemy.kind=="boss" and 3 or 2))
             if enemy.label then gui.set_position(enemy.label,enemy.screen_pos+v(0,66)) end
@@ -595,6 +608,9 @@ function update(self,dt)
                 if enemy.label then gui.delete_node(enemy.label) end
             elseif enemy.respawn<=0 then
                 enemy.x=self.world.x+math.random(-240,240);enemy.y=self.world.y+math.random(130,260)
+                enemy.max_hp=enemy.base_hp or enemy.max_hp
+                enemy.speed=enemy.base_speed or enemy.speed
+                biome_system.apply_enemy(enemy,self.biome)
                 enemy.hp=enemy.max_hp;enemy.alive=true;enemy.respawn=nil;enemy.rewarded=nil;enemy.effects=nil
                 gui.set_enabled(enemy.node,true);gui.set_enabled(enemy.hp_bg,true);gui.set_enabled(enemy.hp_bar,true)
                 gui.set_color(enemy.node,enemy.kind=="elite" and c(0.95,0.65,0.2) or enemy.kind=="stalker" and c(0.9,0.3,0.28) or c(0.42,0.18,0.62))
