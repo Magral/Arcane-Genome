@@ -7,7 +7,8 @@ local templates={
  {id="sanctuary",name="Генетическое святилище",enemy_hp=0.92,enemy_speed=0.9,reward=1.35,kind="rest"},
  {id="nest",name="Гнездо мутаций",enemy_hp=1.18,enemy_speed=1.08,reward=1.2,kind="combat"},
  {id="rift",name="Разлом стихий",enemy_hp=1.0,enemy_speed=1.0,reward=1.65,kind="elite"},
- {id="vault",name="Забытое хранилище",enemy_hp=0.96,enemy_speed=0.94,reward=1.9,kind="treasure"}
+ {id="vault",name="Забытое хранилище",enemy_hp=0.96,enemy_speed=0.94,reward=1.9,kind="treasure"},
+ {id="genesis_sanctum",name="Святилище первородного генома",enemy_hp=1.55,enemy_speed=1.15,reward=2.5,kind="boss"}
 }
 local template_by_id={}
 for _,entry in ipairs(templates) do template_by_id[entry.id]=entry end
@@ -109,7 +110,7 @@ local function make_entry(template,index,seed,random)
  local second=math.floor(random()*(#templates-1))+1
  if second>=first then second=second+1 end
  branches[1]=templates[first].id;branches[2]=templates[second].id
- return {index=index,id=template.id,name=template.name,kind=template.kind,biome=biome,enemy_hp=template.enemy_hp,enemy_speed=template.enemy_speed,reward=template.reward,branches=branches,seed=room_seed,layout=room,event_id=room.event_id}
+ return {index=index,id=template.id,name=template.name,kind=template.kind,biome=biome,enemy_hp=template.enemy_hp,enemy_speed=template.enemy_speed,reward=template.reward,branches=branches,seed=room_seed,layout=room,event_id=room.event_id,rare=template.id=="genesis_sanctum"}
 end
 function M.generate(seed,length)
  local random=rng(seed);local route={}
