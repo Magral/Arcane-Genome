@@ -1,5 +1,6 @@
 -- Версионируемый профиль кампании. Хранилище можно подменить в тестах.
 local M={}
+local legacy=require "game.legacy"
 M.VERSION=2
 local function copy(value,depth)
  if type(value)~="table" or (depth or 0)>8 then return value end
@@ -23,7 +24,9 @@ local function normalize(data)
   local lo=(k=="best_level" or k=="deepest_room") and 1 or 0
   if valid_number(meta[k],lo,1000000000) then p.meta[k]=math.floor(meta[k]) end
  end
- local research=type(meta.research)=="table" and meta.research or {}\n p.meta.legacy=legacy.normalize(meta.legacy)\n if meta.selected_difficulty=="normal" or meta.selected_difficulty=="hard" or meta.selected_difficulty=="nightmare" or meta.selected_difficulty=="endless" then p.meta.selected_difficulty=meta.selected_difficulty end
+ local research=type(meta.research)=="table" and meta.research or {}
+ p.meta.legacy=legacy.normalize(meta.legacy)
+ if meta.selected_difficulty=="normal" or meta.selected_difficulty=="hard" or meta.selected_difficulty=="nightmare" or meta.selected_difficulty=="endless" then p.meta.selected_difficulty=meta.selected_difficulty end
  for _,k in ipairs({"power","vitality","fortune"}) do
   if valid_number(research[k],0,5) then p.meta.research=p.meta.research or {};p.meta.research[k]=math.floor(research[k]) end
  end
