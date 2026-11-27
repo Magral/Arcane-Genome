@@ -12,6 +12,7 @@ fresh.meta.total_xp=1250
 fresh.meta.total_kills=93
 fresh.meta.best_level=18
 fresh.meta.lab_points=12
+fresh.meta.research={power=3,vitality=2,fortune=1}
 evolution.add_materials(fresh.evolution,{cinder=22,frost=17,storm=13,prism=4})
 fresh.evolution.genes.emberheart=2
 fresh.evolution.genes.astral_genesis=1
@@ -21,6 +22,7 @@ assert(save.store(fresh,storage))
 local loaded,result=save.load(storage)
 assert(result=="loaded")
 assert(loaded.meta.total_runs==7 and loaded.meta.total_xp==1250 and loaded.meta.best_level==18)
+assert(loaded.meta.research.power==3 and loaded.meta.research.vitality==2)
 assert(loaded.evolution.materials.prism==4 and loaded.evolution.genes.astral_genesis==1)
 assert(loaded.evolution.branches.fire=="inferno")
 assert(loaded.evolution.items[1].id=="genesis_core" and loaded.evolution.items[1].level==3)
