@@ -33,7 +33,7 @@ local items={
  {id="glacial_heart",name="Сердце ледяного титана",rarity="legendary",generation=2,damage=0.12,ice=0.26,slow=1.25,effect="shatter",effect_name="Хрупкий лёд",description="Замедление усиливается на 25%"},
  {id="storm_circuit",name="Контур громового бога",rarity="legendary",generation=2,damage=0.14,lightning=0.28,chain=2,effect="overload",effect_name="Цепной разряд",description="Две дополнительные цели цепной молнии"},
  {id="void_anchor",name="Якорь пустоты",rarity="legendary",damage=0.1,hp=32,ward=0.12,effect="ward",effect_name="Пустотный барьер",description="Снижает получаемый урон на 12%"},
- {id="world_seed",name="Семя мироздания",rarity="legendary",generation=2,damage=0.22,rate=0.12,hp=18,fortune=0.15,effect="genesis",effect_name="Живой генезис",description="Усиливает все генетические бонусы на 15%"}
+ {id="world_seed",name="Семя мироздания",rarity="legendary",generation=2,damage=0.22,rate=0.12,hp=18,fortune=0.15,genesis=1.15,effect="genesis",effect_name="Живой генезис",description="Усиливает все генетические бонусы на 15%"}
 }
 local function rng(seed)
  local s=(math.floor(seed)*104729)%2147483647;if s<=0 then s=s+2147483646 end
