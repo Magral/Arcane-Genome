@@ -240,6 +240,10 @@ local function rebuild_room_geometry(self)
         local node=box(room_screen(self,point.x,point.y),v(22,22),tint,45)
         self.room_nodes[#self.room_nodes+1]={node=node,x=point.x,y=point.y,kind=point.kind,point=point}
     end
+    if layout.blocker then
+        local node=box(room_screen(self,layout.blocker.x,layout.blocker.y),v(36,36),c(0.45,0.55,0.7))
+        self.room_nodes[#self.room_nodes+1]={node=node,kind="blocker",x=layout.blocker.x,y=layout.blocker.y}
+    end
     if layout.hazard then
         local node=box(room_screen(self,layout.hazard.x,layout.hazard.y),v(28,28),c(1,0.4,0.1),45)
         self.room_nodes[#self.room_nodes+1]={node=node,kind="hazard",x=layout.hazard.x,y=layout.hazard.y}
@@ -252,8 +256,14 @@ local function rebuild_room_geometry(self)
 end
 update_room_geometry=function(self)
     for _,entry in ipairs(self.room_nodes or {}) do
+        if entry.kind=="blocker" then
+            local b=dungeon.blocker_state(self.active_room or self.route_room,self.time)
+            gui.set_enabled(entry.node,b~=nil)
+            if b then entry.x,entry.y=b.x,b.y end
+        end
         if entry.kind=="hazard" then
             local h=dungeon.hazard_state(self.active_room or self.route_room,self.time)
+            gui.set_enabled(entry.node,h~=nil)
             if h then
                 entry.x,entry.y=h.x,h.y
                 gui.set_color(entry.node,h.active and c(1,0.15,0.1) or h.warning and c(1,0.8,0.2) or c(0.4,0.3,0.25))
@@ -340,6 +350,10 @@ local function update_room_interactions(self)
             if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
             return
         end
+    end
+    if dungeon.claim_point(self.active_room or self.route_room,"mechanism",self.world.x,self.world.y,30) then
+        self.last_evolution="Механизм: ловушки и подвижные блоки отключены"
+        if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
     end
     for _,kind in ipairs({"chest","event"}) do
         if dungeon.claim_point(self.active_room or self.route_room,kind,self.world.x,self.world.y,34) then grant_room_reward(self,kind) end
@@ -690,7 +704,7 @@ function update(self,dt)
     self.moving=distance>3
     if self.moving then
         local step=delta/distance*math.min(distance,MOVE_SPEED*dt)
-        self.world.x,self.world.y=dungeon.move(self.active_room or self.route_room,self.world.x,self.world.y,step.x,step.y,14)
+        self.world.x,self.world.y=dungeon.move_dynamic(self.active_room or self.route_room,self.time,self.world.x,self.world.y,step.x,step.y,14)
         if vmath.length(self.target-self.world)<3 then self.target=self.world end
     end
     update_room_interactions(self)
