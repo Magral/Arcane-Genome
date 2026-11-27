@@ -340,8 +340,10 @@ function update(self,dt)
             end
             evolution.add_materials(self.evolution,item.materials)
             if item.item then evolution.add_item(self.evolution,item.item);self.player_max_hp=self.player_max_hp+(item.item.hp or 0);self.player_hp=math.min(self.player_max_hp,self.player_hp+(item.item.hp or 0)) end
+            local old_points=math.floor(self.meta.total_xp/100)
             self.meta.total_xp=self.meta.total_xp+item.xp
-            self.meta.lab_points=math.floor(self.meta.total_xp/100)
+            local new_points=math.floor(self.meta.total_xp/100)
+            self.meta.lab_points=self.meta.lab_points+(new_points-old_points)
             persist_profile(self)
             gui.delete_node(item.node);gui.delete_node(item.core)
             self.last_drop={xp=item.xp,materials=item.materials,item=item.item}
