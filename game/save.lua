@@ -10,7 +10,7 @@ local function copy(value,depth)
  return out
 end
 local function defaults()
- return {version=M.VERSION,meta={total_runs=0,total_kills=0,total_xp=0,best_level=1,lab_points=0},evolution={materials={cinder=0,frost=0,storm=0,prism=0},genes={},synergies={},branches={},items={},crafted=0},unlocked={}}
+ return {version=M.VERSION,meta={total_runs=0,total_kills=0,total_xp=0,best_level=1,lab_points=0,research={power=0,vitality=0,fortune=0}},evolution={materials={cinder=0,frost=0,storm=0,prism=0},genes={},synergies={},branches={},items={},crafted=0},unlocked={}}
 end
 local function valid_number(v,lo,hi)
  return type(v)=="number" and v==v and v>=lo and v<=hi
@@ -22,6 +22,10 @@ local function normalize(data)
  for _,k in ipairs({"total_runs","total_kills","total_xp","best_level","lab_points"}) do
   local lo=k=="best_level" and 1 or 0
   if valid_number(meta[k],lo,1000000000) then p.meta[k]=math.floor(meta[k]) end
+ end
+ local research=type(meta.research)=="table" and meta.research or {}
+ for _,k in ipairs({"power","vitality","fortune"}) do
+  if valid_number(research[k],0,5) then p.meta.research=p.meta.research or {};p.meta.research[k]=math.floor(research[k]) end
  end
  local e=type(data.evolution)=="table" and data.evolution or {}
  local mats=type(e.materials)=="table" and e.materials or {}
