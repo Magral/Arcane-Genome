@@ -69,7 +69,7 @@ assert(earned==3 and profile.meta.legacy.points==3 and profile.meta.legacy.runs=
 local bonus=legacy.bonuses(profile.meta)
 assert(bonus.damage>=1 and bonus.max_hp>=0)
 for i=1,20 do save.record_run(profile,3600,20,{bosses=6}) end
-assert(profile.meta.legacy.power<=10 and profile.meta.legacy.vitality<=10 and profile.meta.legacy.fortune<=10)
+assert(profile.meta.legacy.power<=10 and profile.meta.legacy.vitality<=10 and profile.meta.legacy.fortune<=10 and profile.meta.legacy.points<=30)
 
 -- Boss silhouettes have distinct data-driven shapes and deterministic animation poses.
 local ids={"regrowth","inferno","frost","storm"}
@@ -85,11 +85,11 @@ assert(count==4)
 
 -- Profile remains v2 and retains all new progression data after normalization.
 profile.quests=q
-profile.contracts=c1
+profile.contracts={list=c1}
 profile.meta.selected_difficulty="endless"
 local normalized=save.normalize(profile)
 assert(normalized.version==2 and normalized.quests.completed.archivist)
-assert(normalized.contracts.claimed[c1[1].id] and normalized.meta.selected_difficulty=="endless")
+assert(normalized.contracts.list[1].id==c1[1].id and normalized.contracts.list.claimed[c1[1].id] and normalized.meta.selected_difficulty=="endless")
 assert(normalized.meta.legacy.points==profile.meta.legacy.points)
 local legacy_profile=save.normalize({version=1,meta={total_runs=3,total_xp=100},evolution={}})
 assert(legacy_profile.version==2 and legacy_profile.meta.legacy.points==0)
