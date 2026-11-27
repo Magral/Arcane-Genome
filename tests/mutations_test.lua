@@ -9,7 +9,11 @@ for id,m in pairs(mutations.catalog()) do
  assert(e.mutation_damage>=1 and mutations.reward_bonus(e)>0)
  local hit=combat.update_enemy(e,0,0,0.01)
  assert(hit>0,"Mutated elite must attack")
- if id=="armored" then assert(e.max_hp==155) end
+ if id=="armored" then
+  assert(e.max_hp==155)
+  combat.damage(e,40)
+  assert(e.hp==125,"Armored mutation must reduce incoming damage by 25%")
+ end
  if id=="swift" then assert(e.speed==29.6) end
  if id=="siphon" then local hp=e.hp;combat.update_enemy(e,0,0,1.5);assert(e.hp>=hp) end
 end
