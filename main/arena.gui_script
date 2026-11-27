@@ -421,7 +421,7 @@ local function enter_route_room(self,choice)
     self.biome=self.route_room.biome
     self.meta.biomes_seen[self.biome]=true
     self.meta.deepest_room=math.max(self.meta.deepest_room or 1,index)
-    self.world=v(0,0);self.target=v(0,0);self.route_choice_open=false
+    self.world=v(0,0);self.target=v(0,0);self.route_choice_open=false;self.npc_near=false
     for _,enemy in ipairs(self.enemies) do
         if enemy.kind~="boss" and enemy.alive then
             local ratio=enemy.max_hp>0 and enemy.hp/enemy.max_hp or 1
