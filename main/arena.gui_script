@@ -490,8 +490,11 @@ function update(self,dt)
             local hit
             if enemy.kind=="boss" then hit=boss_system.update(enemy,self.world.x,self.world.y,dt*slow)
             else hit=combat.update_enemy(enemy,self.world.x,self.world.y,dt*slow);enemy.speed=old_speed end
-            local status_damage=effects.update(enemy,dt)
-            if status_damage>0 then combat.damage(enemy,status_damage*evolution.item_stats(self.evolution).burn*(enemy.kind=="boss" and boss_system.damage_multiplier(enemy) or 1)) end
+            local status_damage,burn_damage,chain_damage=effects.update(enemy,dt)
+            if status_damage>0 then
+                local status_total=burn_damage*evolution.item_stats(self.evolution).burn+chain_damage
+                combat.damage(enemy,status_total*(enemy.kind=="boss" and boss_system.damage_multiplier(enemy) or 1))
+            end
             if not enemy.alive then award_enemy(self,enemy) end
             if enemy.effects and enemy.effects.burn then gui.set_color(enemy.node,c(1,0.32,0.08)) elseif enemy.effects and enemy.effects.freeze then gui.set_color(enemy.node,c(0.25,0.8,1)) elseif enemy.effects and enemy.effects.chain then gui.set_color(enemy.node,c(0.8,0.65,1)) end
             enemy.screen_pos=self.center+v(enemy.x-self.world.x*0.5,enemy.y-self.world.y*0.25)
@@ -584,7 +587,7 @@ function update(self,dt)
                 local chained=0
                 for _,other in ipairs(self.enemies) do
                     if other~=p.target and other.alive and chained<(p.chain_jumps or 2) and vmath.length(other.screen_pos-p.target.screen_pos)<105 then
-                        local chain_kill=combat.damage(other,p.damage*0.45*(p.target.kind=="boss" and boss_system.damage_multiplier(p.target) or 1))
+                        local chain_kill=combat.damage(other,p.damage*0.45*(other.kind=="boss" and boss_system.damage_multiplier(other) or 1))
                         effects.apply(other,"chain",1.5,0.2)
                         if chain_kill then award_enemy(self,other) end
                         chained=chained+1
