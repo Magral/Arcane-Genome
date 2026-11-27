@@ -1,5 +1,8 @@
 local evolution=require "game.evolution"
 local lab=require "game.laboratory"
+local profile={meta={lab_points=30,research={power=0,vitality=0,fortune=0}}}
+assert(lab.research(profile,"power") and profile.meta.research.power==1 and profile.meta.lab_points==28)
+assert(lab.research(profile,"vitality") and profile.meta.research.vitality==1)
 local state=evolution.new()
 evolution.add_materials(state,{cinder=100,frost=100,storm=100,prism=20})
 local first=lab.tree()
@@ -30,4 +33,6 @@ local summary=lab.summary(state)
 assert(summary.unique_genes>=1 and summary.relics==0)
 local synergy=evolution.activate_synergies(state,{astral_genesis=true,aurora_phoenix=true})
 assert(#synergy==1 and synergy[1].id=="eclipse_crown")
+local final_synergy=evolution.activate_synergies(state,{tempest_aegis=true,astral_genesis=true})
+assert(#final_synergy==1 and final_synergy[1].id=="world_seed")
 print("OK: generation-two gene tree, breeding, relic upgrades/salvage and synergy activation")
