@@ -157,7 +157,7 @@ local function award_enemy(self,enemy)
     enemy.rewarded=true
     self.kills=self.kills+1
     self.pending_kills=self.pending_kills+1
-    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or 0),enemy.kind,self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.5)
+    local drop=loot.drop(self.seed+self.kills+(enemy.kind=="elite" and 300 or 0),enemy.kind,self.progress.loot_bonus+(self.meta.research.fortune or 0)*0.2)
     if progression.add_xp(self.progress,drop.xp) then
         for ci,choice in ipairs(progression.roll_choices(self.progress)) do
             gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\n"..choice.description)
@@ -219,7 +219,7 @@ local function refresh_lab(self)
         gui.set_text(self.lab_relic,"Реликвии не найдены")
     end
     local research=self.meta.research
-    gui.set_text(self.lab_research,"ОЧКИ "..self.meta.lab_points.."  |  СИЛА "..research.power.."/5  ЖИВУЧЕСТЬ "..research.vitality.."/5  УДАЧА "..research.fortune.."/5\nСила: +4% урона/ур.  Живучесть: +5 HP/ур.  Удача: +0.5 к добыче/ур.")
+    gui.set_text(self.lab_research,"ОЧКИ "..self.meta.lab_points.."  |  СИЛА "..research.power.."/5  ЖИВУЧЕСТЬ "..research.vitality.."/5  УДАЧА "..research.fortune.."/5\nСила: +4% урона/ур.  Живучесть: +5 HP/ур.  Удача: +0.2 к добыче/ур.")
 end
 local function refresh_gene_health(self)
     local hp=evolution.gene_stats(self.evolution).hp
@@ -345,9 +345,9 @@ function init(self)
     gui.set_color(self.lab_actions,c(0.55,0.95,0.82))
     self.lab_gene_nodes={}
     for i,entry in ipairs(laboratory.tree()) do
-        local col=(i-1)%4
-        local row=math.floor((i-1)/4)
-        local node=gui.new_text_node(v(w*(col+0.5)/4,h*(0.72-row*0.07)),"")
+        local col=(i-1)%2
+        local row=math.floor((i-1)/2)
+        local node=gui.new_text_node(v(w*(col==0 and 0.28 or 0.72),h*(0.72-row*0.035)),"")
         gui.set_color(node,c(0.55,0.95,0.82))
         self.lab_gene_nodes[i]={node=node,id=entry.result,generation=entry.generation,parents=entry.parents}
     end
@@ -571,9 +571,9 @@ function on_input(self,action_id,action)
                 refresh_lab(self)
                 return true
             elseif action.y>=self.h*0.47 and action.y<=self.h*0.76 then
-                local col=math.min(4,math.max(1,math.floor(action.x/(self.w/4))+1))
-                local row=math.min(4,math.max(1,math.floor((0.76-action.y/self.h)/0.07)+1))
-                select_lab_gene(self,(row-1)*4+col)
+                local col=action.x<self.w*0.5 and 1 or 2
+                local row=math.min(7,math.max(1,math.floor((0.74-action.y/self.h)/0.035)+1))
+                select_lab_gene(self,(row-1)*2+col)
                 if self.last_evolution then gui.set_text(self.lab_tree,"ДЕРЕВО ГЕНОВ  |  "..self.last_evolution) end
                 return true
             end
