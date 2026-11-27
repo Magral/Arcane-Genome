@@ -64,6 +64,16 @@ local function layout(seed,template,no_secret)
   elseif door.side=="east" then carve(room,W-1,room.cy)
   else carve(room,2,room.cy) end
  end
+ -- Build visible perimeter walls; door markers remain visually distinct while collision keeps the boundary closed.
+ room.walls={}
+ local door_cells={}
+ for _,door in ipairs(room.doors) do door_cells[door.x..":"..door.y]=true end
+ for x=1,W do
+  for _,y in ipairs({1,H}) do if not door_cells[x..":"..y] then room.walls[#room.walls+1]={x=(x-room.cx)*TILE,y=(y-room.cy)*TILE} end end
+ end
+ for y=2,H-1 do
+  for _,x in ipairs({1,W}) do if not door_cells[x..":"..y] then room.walls[#room.walls+1]={x=(x-room.cx)*TILE,y=(y-room.cy)*TILE} end end
+ end
  -- Convert blocked cells to explicit collision rectangles.
  for y=2,H-1 do for x=2,W-1 do if room.grid[y][x]==2 then
   room.obstacles[#room.obstacles+1]={x=(x-room.cx)*TILE,y=(y-room.cy)*TILE,w=TILE*0.82,h=TILE*0.82}
