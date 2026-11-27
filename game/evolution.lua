@@ -20,7 +20,7 @@ local items={
  {id="genesis_core",name="Ядро генезиса",rarity="legendary",damage=0.2,hp=20,rate=0.1}
 }
 local function rng(seed)
- local s=math.floor(seed)%2147483647;if s<=0 then s=s+2147483646 end
+ local s=(math.floor(seed)*104729)%2147483647;if s<=0 then s=s+2147483646 end
  return function() s=s*16807%2147483647;return s/2147483647 end
 end
 function M.new()
