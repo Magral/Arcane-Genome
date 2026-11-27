@@ -146,10 +146,10 @@ local function make_enemies(self)
         enemy.base_speed=enemy.speed
         if kind=="elite" then
             local mutation_id,mutation=mutations.roll(self.seed+i*7919)
-            mutations.apply(enemy,mutation_id)
+            enemy.mutation_id=mutation_id
             enemy.mutation_color=mutation.color
         end
-        biome_system.apply_enemy(enemy,self.biome)
+        apply_enemy_modifiers(enemy,self.biome)
         local tint=kind=="stalker" and c(0.9,0.3,0.28) or kind=="elite" and c(0.95,0.65,0.2) or c(0.42,0.18,0.62)
         enemy.node=gui.new_box_node(self.center+v(x,y),kind=="elite" and v(58,58) or v(46,46))
         gui.set_texture(enemy.node,"enemies")
@@ -179,13 +179,6 @@ local function shift_biome(self)
     local next_biome=biome_system.roll(self.seed+self.kills*97,self.biome)
     self.biome=next_biome.id
     self.meta.biomes_seen[self.biome]=true
-    for _,enemy in ipairs(self.enemies) do
-        if enemy.kind~="boss" and enemy.alive then
-            local ratio=enemy.max_hp>0 and enemy.hp/enemy.max_hp or 1
-            apply_enemy_modifiers(enemy,self.biome)
-            enemy.hp=math.max(1,enemy.max_hp*ratio)
-        end
-    end
     for _,enemy in ipairs(self.enemies) do
         if enemy.kind~="boss" and enemy.alive then
             local ratio=enemy.max_hp>0 and enemy.hp/enemy.max_hp or 1
