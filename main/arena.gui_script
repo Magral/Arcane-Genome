@@ -487,11 +487,9 @@ function update(self,dt)
     for _,enemy in ipairs(self.enemies) do
         if enemy.alive then
             local slow=effects.speed_multiplier(enemy)
-            local old_speed=enemy.speed
-            enemy.speed=enemy.base_speed or enemy.speed
             local hit
             if enemy.kind=="boss" then hit=boss_system.update(enemy,self.world.x,self.world.y,dt*slow)
-            else hit=combat.update_enemy(enemy,self.world.x,self.world.y,dt*slow);enemy.speed=old_speed end
+            else hit=combat.update_enemy(enemy,self.world.x,self.world.y,dt*slow) end
             local status_damage,burn_damage,chain_damage=effects.update(enemy,dt)
             if status_damage>0 then
                 local status_total=burn_damage*evolution.item_stats(self.evolution).burn+chain_damage
