@@ -48,6 +48,16 @@ assert(evolution.add_item(state,{id="test_relic",damage=0.1,fire=0.2}))
 local item_stats=evolution.item_stats(state)
 assert(item_stats.damage>1 and item_stats.fire>1)
 state.genes.emberheart=1
+local unique_state=evolution.new()
+for _,id in ipairs({"ember_soul","glacial_heart","storm_circuit","void_anchor","world_seed"}) do
+ local relic=evolution.item_info(id)
+ assert(relic and relic.rarity=="legendary","Every new relic must be legendary and discoverable")
+ assert(evolution.add_item(unique_state,relic))
+end
+local unique_stats=evolution.item_stats(unique_state)
+assert(unique_stats.burn>=1.3 and unique_stats.slow>=1.25)
+assert(unique_stats.chain==2 and unique_stats.ward>=0.12 and unique_stats.genesis>=1.15)
+assert(unique_stats.damage>1.5 and unique_stats.hp>=50,"Relic combination must stay inside the designed power band")
 local gene_stats=evolution.gene_stats(state)
 assert(gene_stats.damage>1 and gene_stats.fire>1,"Owned genes must provide their displayed combat bonuses")
 local deterministic_a=evolution.roll_item(1234,0)
@@ -76,6 +86,11 @@ for seed=1,30000 do
 end
 assert(material_counts.cinder>15000 and material_counts.frost>15000 and material_counts.storm>15000)
 assert(material_counts.prism>4500 and material_counts.prism<7500,"Elite prism chance should be near 20%")
+local boss_materials=evolution.drop_materials(12345,"boss")
+assert(boss_materials.cinder+boss_materials.frost+boss_materials.storm==4,"Boss must award four elemental materials")
+local boss_prisms=0
+for seed=1,10000 do if evolution.drop_materials(seed,"boss").prism>0 then boss_prisms=boss_prisms+1 end end
+assert(boss_prisms>5800 and boss_prisms<7200,"Boss prism chance must remain near 65%")
 local rare_xp=0
 for seed=1,20000 do local d=loot.drop(seed,"elite",0);assert(d.xp==8);rare_xp=rare_xp+d.xp end
 assert(rare_xp==160000,"Elite XP reward must remain stable")
@@ -87,4 +102,4 @@ for seed=1,50000 do
  if drop.materials.cinder+drop.materials.frost+drop.materials.storm+drop.materials.prism>0 then material_drop_count=material_drop_count+1 end
 end
 assert(material_drop_count>7500 and material_drop_count<10500,"Common enemy material drop rate should remain near 18%")
-print("OK: crafting, gene stats, crossbreeds, synergies, spell branches, relic rarity and 200000 seeded balance samples")
+print("OK: crafting, second-generation relic effects, crossbreeds, synergies, rarity and 240000 seeded balance samples")
