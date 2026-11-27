@@ -1,0 +1,35 @@
+local save=require "game.save"
+local evolution=require "game.evolution"
+local memory=nil
+local storage={
+ save=function(name,data) assert(name=="arcane_genome_profile");memory=save.copy(data);return true end,
+ load=function(name) assert(name=="arcane_genome_profile");return memory end
+}
+local fresh,status=save.load(storage)
+assert(status=="new_profile" and fresh.meta.total_runs==0)
+fresh.meta.total_runs=7
+fresh.meta.total_xp=1250
+fresh.meta.total_kills=93
+fresh.meta.best_level=18
+fresh.meta.lab_points=12
+evolution.add_materials(fresh.evolution,{cinder=22,frost=17,storm=13,prism=4})
+fresh.evolution.genes.emberheart=2
+fresh.evolution.genes.astral_genesis=1
+fresh.evolution.branches.fire="inferno"
+evolution.add_item(fresh.evolution,{id="genesis_core",name="Ядро генезиса",rarity="legendary",level=3,hp=20,damage=0.2})
+assert(save.store(fresh,storage))
+local loaded,result=save.load(storage)
+assert(result=="loaded")
+assert(loaded.meta.total_runs==7 and loaded.meta.total_xp==1250 and loaded.meta.best_level==18)
+assert(loaded.evolution.materials.prism==4 and loaded.evolution.genes.astral_genesis==1)
+assert(loaded.evolution.branches.fire=="inferno")
+assert(loaded.evolution.items[1].id=="genesis_core" and loaded.evolution.items[1].level==3)
+local bad=save.normalize({version=999,meta={total_xp=-1,total_runs=1e20,best_level=12},evolution={materials={cinder=-4,frost=9e9,storm=3,prism=2},genes={bad=-1,glacier=3},items={{id="safe",level=99},{id=4}}}})
+assert(bad.meta.total_runs==0 and bad.meta.best_level==12 and bad.meta.total_xp==0)
+assert(bad.evolution.materials.cinder==0 and bad.evolution.materials.frost==0 and bad.evolution.materials.storm==3)
+assert(bad.evolution.genes.bad==nil and bad.evolution.genes.glacier==3)
+assert(#bad.evolution.items==1 and bad.evolution.items[1].level==1)
+local failed={save=function() error("disk full") end}
+local ok=save.store(fresh,failed)
+assert(not ok,"Save failure must be reported without crashing")
+print("OK: profile round-trip, validation, corruption guards and storage failures")
