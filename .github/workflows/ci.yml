@@ -65,13 +65,14 @@ jobs:
           ldd "$engine" | tee /tmp/arcane-ldd.txt
           if grep -q 'not found' /tmp/arcane-ldd.txt; then exit 1; fi
           set +e
-          timeout 20s xvfb-run -a "$engine" > /tmp/arcane-engine.log 2>&1
+          timeout 20s xvfb-run -a "$engine" --verbose > /tmp/arcane-engine.log 2>&1
           code=$?
           set -e
           cat /tmp/arcane-engine.log
           if [ "$code" -ne 124 ] && [ "$code" -ne 0 ]; then exit "$code"; fi
           test -s /tmp/arcane-engine.log
-          if grep -Eiq 'ERROR:.*(script|collection|resource|failed)|PANIC:' /tmp/arcane-engine.log; then exit 1; fi
+          if grep -Eiq 'ERROR:.*(script|collection|resource|failed)|PANIC:|\[ARCANE_BOOT\] (init_failed|update_failed)' /tmp/arcane-engine.log; then exit 1; fi
+          grep -F '[ARCANE_BOOT] init_ok' /tmp/arcane-engine.log
       - name: Upload smoke log
         if: always()
         uses: actions/upload-artifact@v4

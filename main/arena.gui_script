@@ -735,7 +735,7 @@ local function select_lab_gene(self,index)
     end
     refresh_lab(self)
 end
-function init(self)
+local function init_impl(self)
     -- Счётчик реальных GUI-узлов для диагностического режима.
     if not gui.__arcane_counting then
         gui.__arcane_counting=true
@@ -927,7 +927,21 @@ function init(self)
     refresh_lab(self)
     persist_profile(self)
 end
-function update(self,dt)
+function init(self)
+    print("[ARCANE_BOOT] init_begin")
+    local ok,err=xpcall(function() init_impl(self) end,debug.traceback)
+    if not ok then
+        self.arcane_boot_error=tostring(err)
+        print("[ARCANE_BOOT] init_failed: "..self.arcane_boot_error)
+        pcall(function()
+            self.arcane_error_node=gui.new_text_node(v(gui.get_width()*0.5,gui.get_height()*0.5),"ARCANE GENOME STARTUP ERROR\\n"..self.arcane_boot_error)
+            gui.set_color(self.arcane_error_node,c(1,0.25,0.25))
+        end)
+        return
+    end
+    print("[ARCANE_BOOT] init_ok")
+end
+local function update_impl(self,dt)
     local fps,worst=ui_runtime.frame(self.perf,dt)
     if fps and sys.get_config("arcane.diagnostics","0")=="1" then
         print(string.format("HUD PERF fps=%.1f worst_ms=%.1f lua_kb=%.0f enemies=%d particles=%d tiles=%d projectiles=%d gui_nodes=%d",fps,worst,collectgarbage("count"),#self.enemies,#self.particles,#self.tiles,#self.projectiles,(function() local n=0 for _ in pairs(gui.__arcane_live_nodes or {}) do n=n+1 end return n end)()))
@@ -1169,6 +1183,22 @@ function update(self,dt)
         local alive=particle_motion.advance(p,dt)
         if alive then gui.set_position(p.node,v(p.x,p.y))
         else gui.delete_node(p.node);table.remove(self.particles,i) end
+    end
+end
+function update(self,dt)
+    if self.arcane_boot_error then return end
+    local ok,err=xpcall(function() update_impl(self,dt) end,debug.traceback)
+    if not ok then
+        self.arcane_boot_error=tostring(err)
+        print("[ARCANE_BOOT] update_failed: "..self.arcane_boot_error)
+        if self.arcane_error_node then
+            pcall(gui.set_text,self.arcane_error_node,"ARCANE GENOME RUNTIME ERROR\\n"..self.arcane_boot_error)
+        else
+            pcall(function()
+                self.arcane_error_node=gui.new_text_node(v(gui.get_width()*0.5,gui.get_height()*0.5),"ARCANE GENOME RUNTIME ERROR\\n"..self.arcane_boot_error)
+                gui.set_color(self.arcane_error_node,c(1,0.25,0.25))
+            end)
+        end
     end
 end
 function on_input(self,action_id,action)
