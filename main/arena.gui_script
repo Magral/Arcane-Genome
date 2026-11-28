@@ -24,7 +24,8 @@ local function fit_hud(self,key)
     local r=self.hud_layout and self.hud_layout[key]
     if not r then return end
     local node=self[key]
-    local metrics=resource.get_text_metrics(hash("/builtins/fonts/default.font"),gui.get_text(node))
+    local font=gui.get_font_resource(gui.get_font(node))
+    local metrics=resource.get_text_metrics(font,gui.get_text(node))
     local scale=ui_runtime.fit(r,metrics.width,metrics.height)
     gui.set_scale(node,vmath.vector3(scale,scale,1))
 end
@@ -740,7 +741,7 @@ local function init_impl(self)
     if not gui.__arcane_counting then
         gui.__arcane_counting=true
         gui.__arcane_live_nodes=setmetatable({}, {__mode="k"})
-        local constructors={"new_box_node","new_pie_node","new_text_node"}
+        local constructors={"new_box_node","new_pie_node"}
         for _,name in ipairs(constructors) do
             local original=gui[name]
             gui[name]=function(...)
@@ -748,6 +749,13 @@ local function init_impl(self)
                 gui.__arcane_live_nodes[node]=true
                 return node
             end
+        end
+        -- Dynamic text nodes must explicitly select the GUI's mapped default font.
+        local original_text=gui.new_text_node
+        gui.new_text_node=function(position,text,font)
+            local node=original_text(position,text,font or hash("default"))
+            gui.__arcane_live_nodes[node]=true
+            return node
         end
         local original_delete=gui.delete_node
         gui.delete_node=function(node)

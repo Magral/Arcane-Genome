@@ -215,3 +215,5 @@ APK, предварительные сборки и релизы не публи
 - Исправление метрик уточнено: `/builtins/fonts/default.font` необходимо явно подключить к GUI через `fonts { name: "default" ... }`; без записи в зависимости GUI resource.get_text_metrics не мог разрешить fontc. Шрифт добавлен в `main/arena.gui`, fit_hud получает его через gui.get_font_resource и измеряет актуальным resource.get_text_metrics.
 
 - При повторной проверке GUI dependency default font присутствует в `arena.gui`, но `gui.get_font_resource(gui.get_font(node))` всё ещё возвращал `<unknown>` для динамических text nodes. Используем прямой hash явно подключённого `/builtins/fonts/default.font` для `resource.get_text_metrics`; зависимость теперь явно присутствует в GUI и доступна движку.
+
+- Причина оставшейся ошибки fontc: динамические `gui.new_text_node(position, text)` не назначали font id явно. Добавлен wrapper, который каждому runtime text node задаёт `hash('default')`; font `default` уже явно зарегистрирован в arena.gui. Метрики получают реальный resource через gui.get_font_resource и resource.get_text_metrics.
