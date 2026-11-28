@@ -11,8 +11,7 @@ local state = {
     particles={{node="particle"}},
     pickups={{node="drop",core="drop_core"}},
     enemies={{
-        node="enemy",hp_bg="hp_bg",hp_bar="hp_bar",telegraph_node="warning",
-        telegraph_node_b="warning_b",label="label",visual_aura="aura",
+        node="enemy",hp_bg="hp_bg",hp_bar="hp_bar",label="label",visual_aura="aura",
         visual_pixels={{node="pixel"}},visual_orbits={{node="orbit"}},telegraph={kind="circle"},
     }},
     moving=true,boss_alive=true,
@@ -22,7 +21,7 @@ assert(table.concat(deleted,",")=="projectile,halo,particle,drop,drop_core")
 assert(#state.projectiles==0 and #state.particles==0 and #state.pickups==0)
 assert(state.moving==false and state.boss_alive==false)
 assert(state.enemies[1].telegraph==nil)
-for _,key in ipairs({"enemy","hp_bg","hp_bar","warning","warning_b","label","aura","pixel","orbit"}) do
+for _,key in ipairs({"enemy","hp_bg","hp_bar","label","aura","pixel","orbit"}) do
     assert(enabled[key]==false,key)
 end
 

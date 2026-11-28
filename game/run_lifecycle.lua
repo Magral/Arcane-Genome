@@ -19,8 +19,8 @@ function M.clear_visuals(state, gui_api)
     state.pickups = {}
 
     for _,enemy in ipairs(state.enemies or {}) do
-        for _,node in ipairs({enemy.node, enemy.hp_bg, enemy.hp_bar, enemy.telegraph_node,
-            enemy.telegraph_node_b, enemy.label, enemy.visual_aura}) do
+        for _,key in ipairs({"node", "hp_bg", "hp_bar", "telegraph_node", "telegraph_node_b", "label", "visual_aura"}) do
+            local node = enemy[key]
             if node then gui_api.set_enabled(node, false) end
         end
         for _,part in ipairs(enemy.visual_pixels or {}) do
