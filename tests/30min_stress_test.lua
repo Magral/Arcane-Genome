@@ -49,7 +49,7 @@ local function spawn_projectile(id)
  add_node(1)
 end
 local function spawn_particle(id)
- particles[#particles+1]={id=id,x=0,y=0,vx=35,vy=-18,life=0.8}
+ particles[#particles+1]={id=id,x=0,y=0,vx=35,vy=-18,life=4.0}
  add_node(1)
 end
 
@@ -67,7 +67,7 @@ for second=1,1800 do
  -- A controlled continuous spawn/retire cycle exercises churn and caps.
  if second%2==0 then spawn_enemy(second) end
  if second%3==0 then spawn_projectile(second) end
- if second%4==0 then spawn_particle(second) end
+ spawn_particle(second)
 
  for i=#enemies,1,-1 do
   local enemy=enemies[i]
@@ -96,6 +96,7 @@ for second=1,1800 do
  while #projectiles>96 do table.remove(projectiles,1);add_node(-1) end
  while #enemies>80 do table.remove(enemies,1);add_node(-3) end
  assert(#particles<=48 and #projectiles<=96 and #enemies<=80)
+ assert(#particles>0, 'Particle churn must remain active throughout the stress run')
  assert(live_gui_nodes>=0)
  max_particles=math.max(max_particles,#particles)
  max_projectiles=math.max(max_projectiles,#projectiles)
@@ -141,6 +142,7 @@ assert(final.meta.total_kills==profile.meta.total_kills)
 assert(final.meta.deepest_room==room_index)
 assert(final.quests.active=="archivist" and final.contracts.progress.kills==contracts.progress.kills)
 assert(live_gui_nodes==#enemies*3+#projectiles+#particles)
+assert(max_particles>=4, 'Stress test must sustain concurrent particles')
 local elapsed=os.clock()-start
 print(string.format("OK: 30m simulated stress; ticks=%d frame_samples=%d wall=%.3fs worst_step=%.3fms enemies_max=%d projectiles_max=%d particles_max=%d gui_nodes_max=%d lua_heap_kb=%.1f kills=%d biome=%s room=%d saves=180 reloads=180 long_runs=%d",
  simulated_seconds,frame_samples,elapsed,worst_step_ms,max_enemies,max_projectiles,max_particles,max_gui_nodes,collectgarbage("count"),final.meta.total_kills,current_biome,room_index,final.meta.long_runs))
