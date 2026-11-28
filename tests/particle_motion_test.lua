@@ -10,7 +10,7 @@ assert(motion.advance(invalid,0/0))
 assert(invalid.x==1 and invalid.y==2 and invalid.life==1)
 local malformed={x=0/0,y=math.huge,vx=math.huge,vy=-math.huge,life=math.huge}
 assert(not motion.advance(malformed,math.huge))
-assert(malformed.x==0 and malformed.y==0 and malformed.life==-1)
+assert(malformed.x==0 and malformed.y==0 and malformed.life==0)
 local negative={x=3,y=4,vx=5,vy=6,life=1}
 assert(motion.advance(negative,-10))
 assert(negative.x==3 and negative.y==4 and negative.life==1)
