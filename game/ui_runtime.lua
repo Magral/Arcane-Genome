@@ -37,8 +37,11 @@ function M.layout(w,h)
 end
 function M.estimate_text_metrics(value,font_size)
  local text=tostring(value or "")
- local _,continuations=text:gsub("[\\128-\\191]","")
- local characters=#text-continuations
+ local characters=0
+ for i=1,#text do
+  local byte=string.byte(text,i)
+  if byte<128 or byte>=192 then characters=characters+1 end
+ end
  local size=tonumber(font_size) or 18
  return {width=characters*size*0.56,height=size*1.2,characters=characters}
 end
