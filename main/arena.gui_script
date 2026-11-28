@@ -804,6 +804,7 @@ function init(self)
     rebuild_room_geometry(self)
     recolor_biome(self)
     build_mage(self)
+    self.hud_layout=ui_runtime.layout(w,h)
     self.title=gui.new_text_node(v(18,h-26),"ARCANE GENOME  /  AUTOCAST")
     gui.set_color(self.title,c(0.72,0.82,1))
     self.element_label=gui.new_text_node(v(18,24),"FIRE  •  FROST  •  STORM")
@@ -856,6 +857,12 @@ function init(self)
     gui.set_color(self.material_label,c(0.65,0.9,0.85))
     self.lab_button=gui.new_text_node(v(w-66,h-54),"[ LAB ]")
     gui.set_color(self.lab_button,c(0.95,0.76,0.35))
+    for key,r in pairs(self.hud_layout) do
+        local node=self[key]
+        gui.set_pivot(node,gui.PIVOT_W)
+        gui.set_position(node,v(r.x,r.y))
+    end
+    self.perf={}
     self.lab_panel=gui.new_box_node(v(w*0.5,h*0.5),v(w*0.94,h*0.74))
     gui.set_color(self.lab_panel,c(0.035,0.045,0.09,0.97))
     self.lab_title=gui.new_text_node(v(w*0.5,h*0.84),"ГЕНЕТИЧЕСКАЯ ЛАБОРАТОРИЯ")
@@ -889,6 +896,10 @@ function init(self)
     persist_profile(self)
 end
 function update(self,dt)
+    local fps,worst=ui_runtime.frame(self.perf,dt)
+    if fps and sys.get_config("arcane.diagnostics","0")=="1" then
+        print(string.format("HUD PERF fps=%.1f worst_ms=%.1f lua_kb=%.0f enemies=%d particles=%d",fps,worst,collectgarbage("count"),#self.enemies,#self.particles))
+    end
     self.time=self.time+dt
     if not self.run_saved then
         contract_system.record(self.contracts,"minutes",dt/60)
@@ -1247,16 +1258,16 @@ function on_input(self,action_id,action)
             end
             return true
         end
-        if action.y>self.h-130 and action.y<self.h-75 and action.x>115 and action.x<290 then
+        if ui_runtime.hit(self.hud_layout.difficulty_label,action.x,action.y) then
             local unlocked=run_modes.list(self.meta);local index=1
             for i,id in ipairs(unlocked) do if id==self.run_difficulty then index=i end end
             self.run_difficulty=unlocked[index%#unlocked+1];self.profile.meta.selected_difficulty=self.run_difficulty
             self.route.endless=self.run_difficulty=="endless";self.difficulty_scale=run_modes.scale(self.run_difficulty,self.route_index-1)
             gui.set_text(self.difficulty_label,"СЛОЖНОСТЬ: "..run_modes.get(self.run_difficulty).name);persist_profile(self);return true
         end
-        if action.y>self.h-90 and action.x<125 then open_quest_npc(self,self.quests.active or "archivist");return true end
-        if action.y>self.h-90 and action.x>=125 and action.x<245 then open_contracts(self);return true end
-        if action.x>self.w-125 and action.y>self.h-100 then
+        if ui_runtime.hit(self.hud_layout.quest_button,action.x,action.y) then open_quest_npc(self,self.quests.active or "archivist");return true end
+        if ui_runtime.hit(self.hud_layout.contract_button,action.x,action.y) then open_contracts(self);return true end
+        if ui_runtime.hit(self.hud_layout.lab_button,action.x,action.y) then
             set_lab_visible(self,true)
             refresh_lab(self)
             return true
