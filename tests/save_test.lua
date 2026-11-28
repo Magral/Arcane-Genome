@@ -78,4 +78,8 @@ local still_safe=save.defaults()
 local throwing_storage={save=function() error("I/O failure") end}
 local threw_ok=profile_persistence.commit(still_safe,{}, {},{},9,4,throwing_storage)
 assert(not threw_ok and still_safe.meta.total_kills==0)
+local unreadable,load_status=save.load({load=function() error("corrupt profile") end})
+assert(load_status=="load_failed" and unreadable.version==2)
+local unavailable,storage_status=save.load({})
+assert(storage_status=="storage_unavailable" and unavailable.version==2)
 print("OK: transactional runtime saves preserve pending progress after storage failures")

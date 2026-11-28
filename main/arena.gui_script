@@ -555,6 +555,14 @@ local function nearest_enemy(self)
     return best
 end
 persist_profile=function(self)
+    if self.profile_read_only then
+        if not self.save_error then
+            self.last_evolution="ОШИБКА ЧТЕНИЯ СОХРАНЕНИЯ — ЗАПИСЬ ЗАБЛОКИРОВАНА"
+            if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+        end
+        self.save_error=true
+        return false,"profile_load_failed"
+    end
     local ok,err=profile_persistence.commit(
         self.profile,self.evolution,self.quests,{list=self.contracts},
         self.pending_kills,self.progress.level
@@ -744,7 +752,8 @@ function init(self)
     self.next_biome_kill=20
     self.boss_alive=false
     self.progress=progression.new(self.seed)
-    self.profile=save_profile.load()
+    self.profile,self.profile_load_status=save_profile.load()
+    self.profile_read_only=self.profile_load_status=="load_failed" or self.profile_load_status=="storage_unavailable"
     self.quests=quest_system.new(self.profile.quests)
     self.contracts=contract_system.normalize(self.profile.contracts and self.profile.contracts.list or nil)
     if #self.contracts==0 then self.contracts=contract_system.generate(self.seed,3) end
@@ -821,6 +830,11 @@ function init(self)
     end
     self.status_label=gui.new_text_node(v(18,96),"")
     gui.set_color(self.status_label,c(0.75,0.85,1))
+    if self.profile_read_only then
+        self.last_evolution="ОШИБКА ЧТЕНИЯ СОХРАНЕНИЯ — ЗАПИСЬ ЗАБЛОКИРОВАНА"
+        self.save_error=true
+        gui.set_text(self.status_label,self.last_evolution)
+    end
     self.quest_button=gui.new_text_node(v(78,h-54),"[ NPC ]")
     self.contract_button=gui.new_text_node(v(178,h-54),"[ КОНТРАКТЫ ]")
     self.difficulty_label=gui.new_text_node(v(190,h-108),"СЛОЖНОСТЬ: "..run_modes.get(self.run_difficulty).name)
