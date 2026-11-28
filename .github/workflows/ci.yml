@@ -54,13 +54,14 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p /tmp/arcane-smoke
+          : > /tmp/arcane-engine.log
           find build -maxdepth 5 -type f -printf '%p %s bytes\\n' | tee /tmp/arcane-files.txt
-          engine=$(find build -type f -exec sh -c 'file -b "$1" | grep -q "ELF .* executable" && printf "%s" "$1"' _ {} \\; -print -quit)
+          engine=$(find build -type f -exec sh -c 'file -b "$1" | grep -q "ELF .* executable"' _ {} \\; -print -quit)
           if [ -z "$engine" ]; then
             archive=$(find build -type f -name '*.zip' -print -quit)
             test -n "$archive"
             unzip -q "$archive" -d /tmp/arcane-smoke
-            engine=$(find /tmp/arcane-smoke -type f -exec sh -c 'file -b "$1" | grep -q "ELF .* executable" && printf "%s" "$1"' _ {} \\; -print -quit)
+            engine=$(find /tmp/arcane-smoke -type f -exec sh -c 'file -b "$1" | grep -q "ELF .* executable"' _ {} \\; -print -quit)
           fi
           test -n "$engine"
           chmod +x "$engine"
