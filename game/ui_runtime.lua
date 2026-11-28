@@ -1,4 +1,7 @@
 local M={}
+M.menu_button_keys={"quest_button","contract_button","lab_button","difficulty_label"}
+M.recipe_button_keys={"recipe_button","craft_button","cross_button","evolve_button"}
+M.button_keys={"quest_button","contract_button","lab_button","difficulty_label","recipe_button","craft_button","cross_button","evolve_button"}
 -- Координаты выбора в логическом пространстве GUI.
 function M.column(x,w,n)
  return math.max(1,math.min(n,math.floor(x/w*n)+1))
@@ -9,31 +12,36 @@ function M.changed(cache,key,value)
  return true
 end
 
--- Прямоугольники HUD в логических координатах; строки не пересекаются.
+-- Прямоугольники HUD в логических координатах; кнопкам выделено место под палец.
 function M.layout(w,h)
  local r={}
- local function row(key,y,x,width)
-  r[key]={x=x,y=y,w=width,h=24}
+ local function row(key,y,x,width,height)
+  r[key]={x=x,y=y,w=width,h=height or 24}
  end
  local width=w-36
  row("title",h-24,18,width)
  row("biome_label",h-52,18,width)
  row("route_label",h-80,18,width)
  for i,key in ipairs({"quest_button","contract_button","lab_button"}) do
-  row(key,h-110,18+(i-1)*width/3,width/3)
+  row(key,h-128,18+(i-1)*width/3,width/3,44)
  end
- row("difficulty_label",h-138,18,width)
+ row("difficulty_label",h-182,18,width/2,44)
  for i,key in ipairs({"recipe_button","craft_button","cross_button","evolve_button"}) do
-  row(key,18,18+(i-1)*width/4,width/4)
+  row(key,24,18+(i-1)*width/4,width/4,44)
  end
- row("evolution_label",46,18,width)
- row("status_label",74,18,width)
- row("element_label",102,18,width/2)
- row("health_label",102,18+width/2,width/2)
- row("mutation_label",130,18,width/2)
- row("progress_label",130,18+width/2,width/2)
- row("material_label",158,18,width)
+ row("evolution_label",76,18,width)
+ row("status_label",106,18,width)
+ row("element_label",136,18,width/2)
+ row("health_label",136,18+width/2,width/2)
+ row("mutation_label",166,18,width/2)
+ row("progress_label",166,18+width/2,width/2)
+ row("material_label",196,18,width)
  return r
+end
+function M.button_at(layout,x,y)
+ for _,key in ipairs(M.menu_button_keys) do
+  if M.hit(layout[key],x,y) then return key end
+ end
 end
 function M.estimate_text_metrics(value,font_size)
  local text=tostring(value or "")

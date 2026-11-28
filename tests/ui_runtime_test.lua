@@ -40,6 +40,19 @@ for _,s in ipairs({{720,1280},{720,1440},{720,1600},{720,1760},{1080,2400}}) do
  assert(ui.fit(l.progress_label,10,10)==1)
 end
 
+for _,s in ipairs({{720,1280},{720,1440},{720,1600},{720,1760},{1080,2400}}) do
+ local l=ui.layout(s[1],s[2])
+ for _,key in ipairs(ui.button_keys) do
+  assert(l[key].h>=44,key)
+ end
+ for _,key in ipairs(ui.menu_button_keys) do
+  local r=l[key]
+  assert(ui.button_at(l,r.x+r.w/2,r.y)==key,key)
+  assert(ui.button_at(l,r.x+2,r.y)==key,key..":left edge")
+  assert(ui.button_at(l,r.x+r.w-2,r.y)==key,key..":right edge")
+ end
+ assert(ui.button_at(l,0,0)==nil)
+end
 local ascii=ui.estimate_text_metrics("ARCANE",18)
 assert(ascii.characters==6 and ascii.width>0 and ascii.height>0)
 local cyrillic=ui.estimate_text_metrics("Мутация",18)
