@@ -1,4 +1,8 @@
 script: "/main/arena.gui_script"
+fonts {
+  name: "default"
+  font: "/builtins/fonts/default.font"
+}
 adjust_reference: ADJUST_REFERENCE_PARENT
 max_nodes: 1024
 textures {
