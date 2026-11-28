@@ -35,6 +35,39 @@ jobs:
       - name: Сборка проекта Defold (WebAssembly)
         run: java -jar bob.jar --platform wasm-web --archive resolve build bundle
 
+  defold-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Установка виртуального дисплея
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Получение Bob
+        run: curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 30 -fL https://github.com/defold/defold/releases/download/1.14.1/bob.jar -o bob.jar
+      - name: Сборка Linux runtime
+        run: java -jar bob.jar --platform x86_64-linux --archive resolve build bundle
+      - name: Smoke-тест запуска Defold engine
+        shell: bash
+        run: |
+          engine=$(find build -type f -perm -111 -not -name '*.sh' -print -quit)
+          test -n "$engine"
+          set +e
+          timeout 15s xvfb-run -a "$engine" > /tmp/arcane-engine.log 2>&1
+          code=$?
+          set -e
+          cat /tmp/arcane-engine.log
+          if [ "$code" -ne 124 ] && [ "$code" -ne 0 ]; then exit "$code"; fi
+          grep -Eiq 'INFO:ENGINE:.*(initialized|started)|INFO:ENGINE' /tmp/arcane-engine.log
+      - name: Upload smoke log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: defold-engine-smoke-log
+          path: /tmp/arcane-engine.log
+
   android-build:
     runs-on: ubuntu-latest
     steps:

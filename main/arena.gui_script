@@ -736,6 +736,25 @@ local function select_lab_gene(self,index)
     refresh_lab(self)
 end
 function init(self)
+    -- Счётчик реальных GUI-узлов для диагностического режима.
+    if not gui.__arcane_counting then
+        gui.__arcane_counting=true
+        gui.__arcane_live_nodes=setmetatable({}, {__mode="k"})
+        local constructors={"new_box_node","new_pie_node","new_text_node"}
+        for _,name in ipairs(constructors) do
+            local original=gui[name]
+            gui[name]=function(...)
+                local node=original(...)
+                gui.__arcane_live_nodes[node]=true
+                return node
+            end
+        end
+        local original_delete=gui.delete_node
+        gui.delete_node=function(node)
+            gui.__arcane_live_nodes[node]=nil
+            return original_delete(node)
+        end
+    end
     msg.post(".", "acquire_input_focus")
     -- GUI и action.x/y используют логические координаты проекта, не физические пиксели окна.
     local w,h=gui.get_width(),gui.get_height()
@@ -911,7 +930,7 @@ end
 function update(self,dt)
     local fps,worst=ui_runtime.frame(self.perf,dt)
     if fps and sys.get_config("arcane.diagnostics","0")=="1" then
-        print(string.format("HUD PERF fps=%.1f worst_ms=%.1f lua_kb=%.0f enemies=%d particles=%d tiles=%d projectiles=%d",fps,worst,collectgarbage("count"),#self.enemies,#self.particles,#self.tiles,#self.projectiles))
+        print(string.format("HUD PERF fps=%.1f worst_ms=%.1f lua_kb=%.0f enemies=%d particles=%d tiles=%d projectiles=%d gui_nodes=%d",fps,worst,collectgarbage("count"),#self.enemies,#self.particles,#self.tiles,#self.projectiles,(function() local n=0 for _ in pairs(gui.__arcane_live_nodes or {}) do n=n+1 end return n end)()))
     end
     self.time=self.time+dt
     if not self.run_saved then
@@ -941,22 +960,26 @@ function update(self,dt)
         self.player_hp=math.max(0,self.player_hp-hazard_damage)
         self.hazard_cooldown=1
     end
-    -- Изометрическая проекция с повторяющейся процедурной сеткой.
+    -- Обновляем геометрию пола только при перемещении камеры.
     self.world_render_timer=(self.world_render_timer or 0)-dt
+    local moved= self.tile_world_x~=self.world.x or self.tile_world_y~=self.world.y
     if self.world_render_timer<=0 then
         self.world_render_timer=1/30
-        for _,tile in ipairs(self.tiles) do
-            local wx,wy=tile.x*TILE-self.world.x, tile.y*TILE-self.world.y
-        local sx=(wx-wy)*0.5
-        local sy=(wx+wy)*0.25
-        local span_x=self.w+TILE*4
-        local span_y=self.h+TILE*4
-        sx=((sx+span_x*0.5)%span_x)-span_x*0.5+self.center.x
-        sy=((sy+span_y*0.5)%span_y)-span_y*0.5+self.center.y
-            gui.set_position(tile.node,v(sx,sy))
+        if moved then
+            self.tile_world_x,self.tile_world_y=self.world.x,self.world.y
+            for _,tile in ipairs(self.tiles) do
+                local wx,wy=tile.x*TILE-self.world.x, tile.y*TILE-self.world.y
+                local sx=(wx-wy)*0.5
+                local sy=(wx+wy)*0.25
+                local span_x=self.w+TILE*4
+                local span_y=self.h+TILE*4
+                sx=((sx+span_x*0.5)%span_x)-span_x*0.5+self.center.x
+                sy=((sy+span_y*0.5)%span_y)-span_y*0.5+self.center.y
+                gui.set_position(tile.node,v(sx,sy))
+            end
         end
         for _,d in ipairs(self.decor) do
-        local p=self.center+v(d.x-self.world.x*0.5,d.y-self.world.y*0.25)
+            local p=self.center+v(d.x-self.world.x*0.5,d.y-self.world.y*0.25)
             gui.set_position(d.base,p)
             gui.set_position(d.rune,p+v(0,8+math.sin(self.time*2+d.x)*2))
         end
