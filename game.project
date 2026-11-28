@@ -16,3 +16,5 @@ game_binding = /input/game.input_bindingc
 [android]
 package = com.magral.arcanegenome
 version_code = 1
+
+app_icon_48x48 = /assets/icons/arcane.png
