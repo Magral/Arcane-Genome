@@ -28,7 +28,7 @@ profile=$(adb shell "find /data/user/0/$pkg -type f -name arcane_genome_profile"
 test -n "$profile"
 dir=$(dirname "$profile")
 adb shell "touch '$dir/arcane_ci_probe'"
-adb shell "rm -f '$dir/arcane_ci_error' '$dir/arcane_ci_update'"
+adb shell "rm -f '$dir/arcane_ci_error' '$dir/arcane_ci_update' '$dir/arcane_ci_stored' '$dir/arcane_ci_loaded'"
 adb logcat -c
 adb shell monkey -p "$pkg" 1
 sleep 5
@@ -37,7 +37,19 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 read -r sw sh < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.* ([0-9]+)x([0-9]+)/\1 \2/')
 adb shell input tap "$((sw*3/5))" "$((sh/2))"
-sleep 25
+# Software rendering can advance simulation much more slowly than wall time.
+# Wait for an actual successful autosave with positive simulation time.
+progress_ready=0
+for attempt in $(seq 1 120); do
+  adb shell "if test -f '$dir/arcane_ci_error'; then cat '$dir/arcane_ci_error'; exit 1; fi"
+  stored=$(adb shell "cat '$dir/arcane_ci_stored' 2>/dev/null || true" | tr -d '\r')
+  if [[ "$stored" =~ ^stored\ ([1-9][0-9]*)$ ]]; then
+    progress_ready=1
+    break
+  fi
+  sleep 5
+done
+test "$progress_ready" = 1
 adb shell "if test -f '$dir/arcane_ci_error'; then cat '$dir/arcane_ci_error'; exit 1; fi"
 adb shell "cat '$dir/arcane_ci_update'"
 pid=$(adb shell pidof "$pkg" | tr -d '\r')
