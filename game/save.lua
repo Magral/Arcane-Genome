@@ -93,6 +93,9 @@ function M.load(storage)
  local ok,data=pcall(storage.load,"arcane_genome_profile")
  if not ok then return defaults(),"load_failed" end
  if data==nil then return defaults(),"new_profile" end
+ if type(data)~="table" then return defaults(),"invalid_profile_data" end
+ local stored_version=tonumber(data.version)
+ if stored_version and stored_version>M.VERSION then return defaults(),"unsupported_profile_version" end
  return normalize(data),"loaded"
 end
 function M.store(profile,storage)

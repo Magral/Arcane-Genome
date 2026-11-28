@@ -557,7 +557,7 @@ end
 persist_profile=function(self)
     if self.profile_read_only then
         if not self.save_error then
-            self.last_evolution="ОШИБКА ЧТЕНИЯ СОХРАНЕНИЯ — ЗАПИСЬ ЗАБЛОКИРОВАНА"
+            self.last_evolution="ОШИБКА СОХРАНЕНИЯ ИЛИ НЕПОДДЕРЖИВАЕМАЯ ВЕРСИЯ — ЗАПИСЬ ЗАБЛОКИРОВАНА"
             if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
         end
         self.save_error=true
@@ -753,7 +753,7 @@ function init(self)
     self.boss_alive=false
     self.progress=progression.new(self.seed)
     self.profile,self.profile_load_status=save_profile.load()
-    self.profile_read_only=self.profile_load_status=="load_failed" or self.profile_load_status=="storage_unavailable"
+    self.profile_read_only=self.profile_load_status=="load_failed" or self.profile_load_status=="storage_unavailable" or self.profile_load_status=="invalid_profile_data" or self.profile_load_status=="unsupported_profile_version"
     self.quests=quest_system.new(self.profile.quests)
     self.contracts=contract_system.normalize(self.profile.contracts and self.profile.contracts.list or nil)
     if #self.contracts==0 then self.contracts=contract_system.generate(self.seed,3) end
