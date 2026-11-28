@@ -1201,6 +1201,10 @@ end
 function update(self,dt)
     if self.arcane_boot_error then return end
     local ok,err=xpcall(function() update_impl(self,dt) end,debug.traceback)
+    if ok and not self.arcane_first_update then
+        self.arcane_first_update=true
+        print("[ARCANE_BOOT] update_ok")
+    end
     if not ok then
         self.arcane_boot_error=tostring(err)
         print("[ARCANE_BOOT] update_failed: "..self.arcane_boot_error)

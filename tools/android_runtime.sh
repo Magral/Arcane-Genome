@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p runtime-evidence
+pkg=com.magral.arcanegenome
+old=$(find previous-apk -name '*.apk' -print -quit)
+new=$(find runtime-apk -name '*.apk' -print -quit)
+trap 'adb logcat -d > runtime-evidence/logcat-all.txt || true' EXIT
+adb shell getprop ro.product.cpu.abilist | tee runtime-evidence/abis.txt
+signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+"$signer" verify --print-certs "$old" | tee runtime-evidence/old-signature.txt
+"$signer" verify --print-certs "$new" | tee runtime-evidence/new-signature.txt
+diff <(grep 'certificate SHA-256 digest:' runtime-evidence/old-signature.txt) <(grep 'certificate SHA-256 digest:' runtime-evidence/new-signature.txt)
+adb install "$old"
+adb shell monkey -p "$pkg" 1
+sleep 5
+adb shell am force-stop "$pkg"
+adb install -r "$new"
+adb logcat -c
+adb shell monkey -p "$pkg" 1
+sleep 15
+pid=$(adb shell pidof "$pkg" | tr -d '\r')
+test -n "$pid"
+adb logcat -d --pid="$pid" > runtime-evidence/game-logcat.txt
+grep -F '[ARCANE_BOOT] init_ok' runtime-evidence/game-logcat.txt
+grep -F '[ARCANE_BOOT] update_ok' runtime-evidence/game-logcat.txt
+if grep -Ei 'FATAL EXCEPTION|ERROR:(SCRIPT|GUI|RESOURCE|ENGINE|GRAPHICS)|PANIC:|\[ARCANE_BOOT\] (init_failed|update_failed)' runtime-evidence/game-logcat.txt; then exit 1; fi
+adb shell dumpsys activity activities > runtime-evidence/activity.txt
+grep -E 'mResumedActivity|topResumedActivity' runtime-evidence/activity.txt | grep -F "$pkg"
+adb exec-out screencap -p > runtime-evidence/game.png
+python3 tools/check_android_frame.py runtime-evidence/game.png
