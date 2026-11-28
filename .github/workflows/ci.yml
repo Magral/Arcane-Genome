@@ -1,4 +1,5 @@
 name: Проверки и сборка Defold
+# Release gate: полный Lua suite + воспроизводимые Bob 1.14.1 сборки; Android job только компилирует ARM64 и не публикует APK.
 on:
   push:
     branches: [main]
