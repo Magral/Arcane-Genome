@@ -18,6 +18,16 @@ adb uninstall "$pkg"
 adb install "$new"
 # Verify replacement install with the same signing identity.
 adb install -r "$new"
+# Enable the opt-in persistence probe using emulator-only root access.
+adb root
+adb wait-for-device
+adb shell monkey -p "$pkg" 1
+sleep 15
+adb shell am force-stop "$pkg"
+profile=$(adb shell "find /data/user/0/$pkg -type f -name arcane_genome_profile" | tr -d '\r' | head -1)
+test -n "$profile"
+dir=$(dirname "$profile")
+adb shell "touch '$dir/arcane_ci_probe'"
 adb logcat -c
 adb shell monkey -p "$pkg" 1
 sleep 15
@@ -38,6 +48,8 @@ fi
 
 # Restart and verify the game remains functional after autosave.
 adb shell am force-stop "$pkg"
+adb shell "cat '$dir/arcane_ci_stored'" > runtime-evidence/save-before.txt
+adb shell "rm -f '$dir/arcane_ci_loaded'"
 adb logcat -c
 adb shell monkey -p "$pkg" 1
 sleep 15
@@ -46,14 +58,12 @@ adb exec-out screencap -p > runtime-evidence/restart.png
 python3 tools/check_android_frame.py runtime-evidence/restart.png
 adb shell dumpsys audio > runtime-evidence/audio.txt
 
+adb shell "cat '$dir/arcane_ci_loaded'" > runtime-evidence/save-after.txt
 python3 - <<'PY'
-import re
 from pathlib import Path
-before=Path('runtime-evidence/game-logcat.txt').read_text()
-after=Path('runtime-evidence/restart-logcat.txt').read_text()
-saved=re.findall(r'\[ARCANE_SAVE\] stored seconds=(\d+)',before)
-loaded=re.findall(r'\[ARCANE_SAVE\] load=loaded seconds=(\d+)',after)
-assert saved and loaded, 'Missing save/load runtime evidence'
-assert int(saved[-1])>0 and int(loaded[0])==int(saved[-1]), (saved,loaded)
-print('Profile persistence verified:',saved[-1],loaded[0])
+status, saved = Path('runtime-evidence/save-before.txt').read_text().split()
+loaded_status, loaded = Path('runtime-evidence/save-after.txt').read_text().split()
+assert status == 'stored' and loaded_status == 'loaded'
+assert int(saved)>0 and int(loaded)==int(saved), (saved,loaded)
+print('Profile persistence verified:',saved,loaded)
 PY

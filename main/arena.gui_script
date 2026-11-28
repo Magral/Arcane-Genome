@@ -37,6 +37,18 @@ local function hud_text(self,key,value)
     self.hud_cache=self.hud_cache or {}
     if ui_runtime.changed(self.hud_cache,key,value) then gui.set_text(self[key],value);fit_hud(self,key) end
 end
+local function save_evidence(kind, status, seconds)
+    -- Optional emulator probe: never enabled unless a local sentinel exists.
+    local path=sys.get_save_file("ArcaneGenome","arcane_ci_probe")
+    local flag=io.open(path,"r")
+    if not flag then return end
+    flag:close()
+    local out=io.open(sys.get_save_file("ArcaneGenome","arcane_ci_"..kind),"w")
+    if out then
+        out:write(string.format("%s %d\n",status,math.floor(seconds or 0)))
+        out:close()
+    end
+end
 local persist_profile
 local MOVE_SPEED = 230
 local MAX_PARTICLES = 48
@@ -586,7 +598,7 @@ persist_profile=function(self)
         self.pending_kills,self.progress.level
     )
     if ok then
-        print(string.format("[ARCANE_SAVE] stored seconds=%d",math.floor(self.profile.meta.total_run_seconds or 0)))
+        save_evidence("stored","stored",self.profile.meta.total_run_seconds)
         self.pending_kills=0
         if self.save_error then
             self.save_error=nil
@@ -799,7 +811,7 @@ local function init_impl(self)
     self.boss_alive=false
     self.progress=progression.new(self.seed)
     self.profile,self.profile_load_status=save_profile.load()
-    print(string.format("[ARCANE_SAVE] load=%s seconds=%d",self.profile_load_status,math.floor(self.profile.meta.total_run_seconds or 0)))
+    save_evidence("loaded",self.profile_load_status,self.profile.meta.total_run_seconds)
     self.profile_read_only=self.profile_load_status=="load_failed" or self.profile_load_status=="storage_unavailable" or self.profile_load_status=="invalid_profile_data" or self.profile_load_status=="unsupported_profile_version"
     self.quests=quest_system.new(self.profile.quests)
     self.contracts=contract_system.normalize(self.profile.contracts and self.profile.contracts.list or nil)
