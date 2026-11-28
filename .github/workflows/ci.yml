@@ -67,7 +67,7 @@ jobs:
           set +e
           engine_dir=$(dirname "$engine")
           engine_name=$(basename "$engine")
-          timeout -s INT 10s xvfb-run -a bash -lc "cd \"$engine_dir\" && ./\"$engine_name\" --verbose" > /tmp/arcane-engine.log 2>&1
+          timeout -s INT 10s xvfb-run -a bash -lc "cd \"$engine_dir\" && LIBGL_ALWAYS_SOFTWARE=1 ./\"$engine_name\" --graphics-adapter=opengl --verbose" > /tmp/arcane-engine.log 2>&1
           code=$?
           set -e
           cat /tmp/arcane-engine.log

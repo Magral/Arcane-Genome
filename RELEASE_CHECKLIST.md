@@ -207,3 +207,5 @@ APK, предварительные сборки и релизы не публи
 - APK 1.0.1 ещё не выпускался. Перед ним требуется полный зелёный CI и успешный runtime smoke с числом GUI nodes в пределах лимита.
 
 - После устранения лимита 512 smoke продвинулся дальше и выявил вторую блокирующую ошибку init: `gui.get_text_metrics_from_node` отсутствует в Defold 1.14.1 (deprecated API удалён); заменено на актуальную пару `gui.get_font_resource(gui.get_font(node))` + `resource.get_text_metrics(font, gui.get_text(node))`.
+
+- Smoke после исправления Lua API дошёл до инициализации графики и выявил ограничение Xvfb runner: Vulkan surface extensions недоступны. Для headless smoke принудительно выбран OpenGL backend с Mesa software rendering (`LIBGL_ALWAYS_SOFTWARE=1`); это настройка только Linux CI, Android backend не меняется.
