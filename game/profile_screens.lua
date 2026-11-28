@@ -34,7 +34,11 @@ end
 function M.character_lines(run,state)
     local genes=evolution.gene_stats(state)
     local items=evolution.item_stats(state)
-    local materials=evolution.summary(state)
+    local unique_genes,total_genes=0,0
+    for _,count in pairs(state.genes or {}) do
+        if count>0 then unique_genes=unique_genes+1;total_genes=total_genes+count end
+    end
+    local relic_count=#(state.items or {})
     local research=run.meta and run.meta.research or {}
     local synergy_count=#(state.synergies or {})
     local room_count=#(run.route or {})
@@ -48,7 +52,7 @@ function M.character_lines(run,state)
         "Гены: ×"..string.format("%.2f",genes.damage).." урона   ×"..string.format("%.2f",genes.rate).." темпа",
         "Реликвии: ×"..string.format("%.2f",items.damage).." урона   ×"..string.format("%.2f",items.rate).." темпа",
         "Защита: "..math.floor((items.ward or 0)*100).."%   Удача: +"..string.format("%.2f",items.fortune or 0),
-        "Гены: "..materials.unique_genes.." видов / "..materials.total_genes.." копий   Реликвии: "..materials.relics,
+        "Гены: "..unique_genes.." видов / "..total_genes.." копий   Реликвии: "..relic_count,
         "Синергии: "..synergy_count.."   Комната: "..tostring(run.route_index).."/"..tostring(room_count).." — "..room
     }
     return lines
