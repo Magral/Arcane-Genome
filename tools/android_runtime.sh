@@ -36,6 +36,18 @@ sleep 5
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 read -r sw sh < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.* ([0-9]+)x([0-9]+)/\1 \2/')
+# Open pause with a real screen touch and confirm simulation/autosave stay stopped.
+adb shell input tap "$((sw*92/100))" "$((sh*2/100))"
+adb shell "rm -f '$dir/arcane_ci_stored'"
+sleep 12
+if adb shell "test -f '$dir/arcane_ci_stored'"; then
+  echo "Simulation advanced or autosaved while pause screen was open" >&2
+  exit 1
+fi
+echo "Pause touch stopped autosave progression" | tee runtime-evidence/pause-touch.txt
+# Resume, then send a real movement input to the active arena.
+adb shell input tap "$((sw/2))" "$((sh*55/100))"
+sleep 2
 adb shell input tap "$((sw*3/5))" "$((sh/2))"
 # Software rendering can advance simulation much more slowly than wall time.
 # Wait for an actual successful autosave with positive simulation time.
