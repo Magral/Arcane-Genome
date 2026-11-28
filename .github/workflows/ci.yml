@@ -48,7 +48,7 @@ jobs:
       - name: Получение Bob
         run: curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 30 -fL https://github.com/defold/defold/releases/download/1.14.1/bob.jar -o bob.jar
       - name: Сборка Linux runtime
-        run: java -jar bob.jar --platform x86_64-linux --archive resolve build bundle
+        run: java -jar bob.jar --variant debug --platform x86_64-linux --archive resolve build bundle
       - name: Smoke-тест запуска Defold engine
         shell: bash
         run: |
