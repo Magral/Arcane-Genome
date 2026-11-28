@@ -209,3 +209,5 @@ APK, предварительные сборки и релизы не публи
 - После устранения лимита 512 smoke продвинулся дальше и выявил вторую блокирующую ошибку init: `gui.get_text_metrics_from_node` отсутствует в Defold 1.14.1 (deprecated API удалён); заменено на актуальную пару `gui.get_font_resource(gui.get_font(node))` + `resource.get_text_metrics(font, gui.get_text(node))`.
 
 - Smoke после исправления Lua API дошёл до инициализации графики и выявил ограничение Xvfb runner: Vulkan surface extensions недоступны. Для headless smoke принудительно выбран OpenGL backend с Mesa software rendering (`LIBGL_ALWAYS_SOFTWARE=1`); это настройка только Linux CI, Android backend не меняется.
+
+- Следующий smoke поймал ошибку получения font resource через `gui.get_font_resource()` для неявного default font: `Failed to get path hash for resource <unknown>`. Все динамические HUD-тексты используют встроенный Defold default font, поэтому метрики теперь измеряются напрямую через `resource.get_text_metrics(hash('/builtins/fonts/default.font'), text)`.
