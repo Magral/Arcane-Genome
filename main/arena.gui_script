@@ -16,6 +16,7 @@ local quest_system = require "game.quests"
 local contract_system = require "game.contracts"
 local run_modes = require "game.run_mode"
 local legacy_system = require "game.legacy"
+local particle_motion = require "game.particle_motion"
 local persist_profile
 local MOVE_SPEED = 230
 local MAX_PARTICLES = 48
@@ -1080,10 +1081,9 @@ function update(self,dt)
     end
     for i=#self.particles,1,-1 do
         local p=self.particles[i]
-        p.life=p.life-dt
-        p.x=p.x+p.vx*dt;p.y=p.y+p.vy*dt
+        local alive=particle_motion.advance(p,dt)
         gui.set_position(p.node,v(p.x,p.y))
-        if p.life<=0 then gui.delete_node(p.node);table.remove(self.particles,i) end
+        if not alive then gui.delete_node(p.node);table.remove(self.particles,i) end
     end
 end
 function on_input(self,action_id,action)
