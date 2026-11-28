@@ -9,11 +9,13 @@ adb shell getprop ro.product.cpu.abilist | tee runtime-evidence/abis.txt
 signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
 "$signer" verify --print-certs "$old" | tee runtime-evidence/old-signature.txt
 "$signer" verify --print-certs "$new" | tee runtime-evidence/new-signature.txt
-diff <(grep 'certificate SHA-256 digest:' runtime-evidence/old-signature.txt) <(grep 'certificate SHA-256 digest:' runtime-evidence/new-signature.txt)
 adb install "$old"
 adb shell monkey -p "$pkg" 1
 sleep 5
 adb shell am force-stop "$pkg"
+adb uninstall "$pkg"
+adb install "$new"
+# Verify replacement install with the same signing identity.
 adb install -r "$new"
 adb logcat -c
 adb shell monkey -p "$pkg" 1

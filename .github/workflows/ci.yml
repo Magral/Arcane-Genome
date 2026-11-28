@@ -67,7 +67,7 @@ jobs:
           set +e
           engine_dir=$(dirname "$engine")
           engine_name=$(basename "$engine")
-          timeout -s INT 10s xvfb-run -a bash -lc "cd \"$engine_dir\" && LIBGL_ALWAYS_SOFTWARE=1 ./\"$engine_name\" --graphics-adapter=opengl --verbose" > /tmp/arcane-engine.log 2>&1
+          timeout -s INT 30s xvfb-run -a bash -lc "cd \"$engine_dir\" && LIBGL_ALWAYS_SOFTWARE=1 ./\"$engine_name\" --graphics-adapter=opengl --verbose" > /tmp/arcane-engine.log 2>&1
           code=$?
           set -e
           cat /tmp/arcane-engine.log
@@ -79,6 +79,7 @@ jobs:
           test -s /tmp/arcane-engine.log
           if grep -Eiq 'ERROR:(SCRIPT|GUI|RESOURCE|ENGINE|GRAPHICS)|PANIC:|\[ARCANE_BOOT\] (init_failed|update_failed)' /tmp/arcane-engine.log; then exit 1; fi
           grep -F '[ARCANE_BOOT] init_ok' /tmp/arcane-engine.log
+          grep -F '[ARCANE_BOOT] update_ok' /tmp/arcane-engine.log
       - name: Upload smoke log
         if: always()
         uses: actions/upload-artifact@v4
@@ -103,8 +104,25 @@ jobs:
         run: |
           python3 -m pip install Pillow
           python3 tools/android_icons.py
-      - name: Проверка компиляции Android ARM64 (без публикации APK)
-        run: java -jar bob.jar --platform arm64-android --archive --bundle-output "$RUNNER_TEMP/arcane-android" resolve build bundle
+      - name: Проверка компиляции Android ARM64
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            umask 077
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/arcane-release.jks"
+            printf '%s' "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/arcane-password.txt"
+            args=(--keystore "$RUNNER_TEMP/arcane-release.jks" --keystore-pass "$RUNNER_TEMP/arcane-password.txt" --keystore-alias arcane)
+          elif [ "$GITHUB_REF" = refs/heads/release/1.0.1 ]; then
+            echo 'Permanent signing secrets required for release' >&2
+            exit 1
+          fi
+          trap 'rm -f "$RUNNER_TEMP/arcane-release.jks" "$RUNNER_TEMP/arcane-password.txt"' EXIT
+          java -jar bob.jar --platform arm64-android --archive --bundle-output "$RUNNER_TEMP/arcane-android" "${args[@]}" resolve build bundle
 
       - name: Проверка итогового Android Manifest
         run: |
