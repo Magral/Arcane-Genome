@@ -65,7 +65,9 @@ jobs:
           ldd "$engine" | tee /tmp/arcane-ldd.txt
           if grep -q 'not found' /tmp/arcane-ldd.txt; then exit 1; fi
           set +e
-          timeout 20s xvfb-run -a "$engine" --verbose > /tmp/arcane-engine.log 2>&1
+          engine_dir=$(dirname "$engine")
+          engine_name=$(basename "$engine")
+          timeout 20s xvfb-run -a bash -lc "cd \"$engine_dir\" && ./\"$engine_name\" --verbose" > /tmp/arcane-engine.log 2>&1
           code=$?
           set -e
           cat /tmp/arcane-engine.log
