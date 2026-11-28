@@ -44,7 +44,7 @@ jobs:
           distribution: temurin
           java-version: '25'
       - name: Установка виртуального дисплея
-        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libx11-6 libxrandr2 libxi6 libxcursor1 libxinerama1 libasound2t64
+        run: sudo apt-get update && sudo apt-get install -y xvfb libglu1-mesa libopenal1 libpulse0 libasound2t64 libgl1 libx11-6 libxrandr2 libxi6 libxcursor1 libxinerama1 libasound2t64
       - name: Получение Bob
         run: curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 30 -fL https://github.com/defold/defold/releases/download/1.14.1/bob.jar -o bob.jar
       - name: Сборка Linux runtime
@@ -62,6 +62,8 @@ jobs:
           fi
           test -n "$engine"
           chmod +x "$engine"
+          ldd "$engine" | tee /tmp/arcane-ldd.txt
+          if grep -q 'not found' /tmp/arcane-ldd.txt; then exit 1; fi
           set +e
           timeout 20s xvfb-run -a "$engine" > /tmp/arcane-engine.log 2>&1
           code=$?
