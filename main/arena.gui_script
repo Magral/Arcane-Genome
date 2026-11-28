@@ -50,7 +50,7 @@ local function spawn_particle(self, x, y, color, speed)
     local s = math.random(35, speed or 130)
     local n = circle(v(x, y), math.random(2, 5), color)
     self.particles[#self.particles + 1] = {
-        node=n, life=0.35 + math.random() * 0.45,
+        node=n, x=x, y=y, life=0.35 + math.random() * 0.45,
         vx=math.cos(a)*s, vy=math.sin(a)*s
     }
 end
@@ -1081,7 +1081,8 @@ function update(self,dt)
     for i=#self.particles,1,-1 do
         local p=self.particles[i]
         p.life=p.life-dt
-        gui.set_position(p.node,gui.get_position(p.node)+v(p.vx*dt,p.vy*dt))
+        p.x=p.x+p.vx*dt;p.y=p.y+p.vy*dt
+        gui.set_position(p.node,v(p.x,p.y))
         if p.life<=0 then gui.delete_node(p.node);table.remove(self.particles,i) end
     end
 end
