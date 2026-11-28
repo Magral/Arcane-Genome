@@ -9,6 +9,7 @@ adb shell getprop ro.product.cpu.abilist | tee runtime-evidence/abis.txt
 signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
 "$signer" verify --print-certs "$old" | tee runtime-evidence/old-signature.txt
 "$signer" verify --print-certs "$new" | tee runtime-evidence/new-signature.txt
+grep -F "2129a333550559f1b89169fbd301f66434c31617e514231af4bb4336c2fa944e" runtime-evidence/new-signature.txt
 adb install "$old"
 adb shell monkey -p "$pkg" 1
 sleep 5
@@ -34,3 +35,11 @@ if grep -F "[ARCANE_BOOT] init_begin" runtime-evidence/game-logcat.txt; then
   grep -F "[ARCANE_BOOT] init_ok" runtime-evidence/game-logcat.txt
   grep -F "[ARCANE_BOOT] update_ok" runtime-evidence/game-logcat.txt
 fi
+
+# Restart and verify the game remains functional after autosave.
+adb shell am force-stop "$pkg"
+adb shell monkey -p "$pkg" 1
+sleep 15
+adb exec-out screencap -p > runtime-evidence/restart.png
+python3 tools/check_android_frame.py runtime-evidence/restart.png
+adb shell dumpsys audio > runtime-evidence/audio.txt

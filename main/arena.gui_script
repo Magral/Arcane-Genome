@@ -28,8 +28,9 @@ local function fit_hud(self,key)
         local font=gui.get_font_resource(gui.get_font(node))
         return resource.get_text_metrics(font,gui.get_text(node))
     end)
-    if not ok or not metrics then metrics=ui_runtime.estimate_text_metrics(gui.get_text(node),18) end
-    local scale=ui_runtime.fit(r,metrics.width,metrics.height)
+    if not ok or not metrics then metrics=ui_runtime.estimate_text_metrics(gui.get_text(node),32) end
+    local conservative=ui_runtime.estimate_text_metrics(gui.get_text(node),32)
+    local scale=ui_runtime.fit(r,math.max(metrics.width or 0,conservative.width),math.max(metrics.height or 0,conservative.height))
     gui.set_scale(node,vmath.vector3(scale,scale,1))
 end
 local function hud_text(self,key,value)
