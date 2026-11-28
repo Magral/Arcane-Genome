@@ -72,7 +72,9 @@ jobs:
           set -e
           cat /tmp/arcane-engine.log
           if [ "$code" -ne 124 ] && [ "$code" -ne 0 ]; then exit "$code"; fi
-          find "$engine_dir" "$HOME" -type f -name log.txt -mmin -3 -print -exec cat {} \\; | tee -a /tmp/arcane-engine.log
+          for logfile in "$engine_dir/log.txt" "$HOME/log.txt"; do
+            if [ -f "$logfile" ]; then echo "=== $logfile ===" | tee -a /tmp/arcane-engine.log; cat "$logfile" | tee -a /tmp/arcane-engine.log; fi
+          done
           test -s /tmp/arcane-engine.log
           if grep -Eiq 'ERROR:.*(script|collection|resource|failed)|PANIC:|\[ARCANE_BOOT\] (init_failed|update_failed)' /tmp/arcane-engine.log; then exit 1; fi
           grep -F '[ARCANE_BOOT] init_ok' /tmp/arcane-engine.log
