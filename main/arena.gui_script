@@ -958,6 +958,7 @@ function init(self)
     local ok,err=xpcall(function() init_impl(self) end,debug.traceback)
     if not ok then
         self.arcane_boot_error=tostring(err)
+        save_evidence("error",self.arcane_boot_error,0)
         print("[ARCANE_BOOT] init_failed: "..self.arcane_boot_error)
         pcall(function()
             self.arcane_error_node=gui.new_text_node(v(gui.get_width()*0.5,gui.get_height()*0.5),"ARCANE GENOME STARTUP ERROR\\n"..self.arcane_boot_error)
@@ -1218,10 +1219,12 @@ function update(self,dt)
     local ok,err=xpcall(function() update_impl(self,dt) end,debug.traceback)
     if ok and not self.arcane_first_update then
         self.arcane_first_update=true
+        save_evidence("update","ok",self.profile.meta.total_run_seconds)
         print("[ARCANE_BOOT] update_ok")
     end
     if not ok then
         self.arcane_boot_error=tostring(err)
+        save_evidence("error",self.arcane_boot_error,0)
         print("[ARCANE_BOOT] update_failed: "..self.arcane_boot_error)
         if self.arcane_error_node then
             pcall(gui.set_text,self.arcane_error_node,"ARCANE GENOME RUNTIME ERROR\\n"..self.arcane_boot_error)

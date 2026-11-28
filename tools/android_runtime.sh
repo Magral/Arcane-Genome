@@ -28,9 +28,18 @@ profile=$(adb shell "find /data/user/0/$pkg -type f -name arcane_genome_profile"
 test -n "$profile"
 dir=$(dirname "$profile")
 adb shell "touch '$dir/arcane_ci_probe'"
+adb shell "rm -f '$dir/arcane_ci_error' '$dir/arcane_ci_update'"
 adb logcat -c
 adb shell monkey -p "$pkg" 1
-sleep 15
+sleep 5
+# Wake the screen and send a real movement input to the active arena.
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+read -r sw sh < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.* ([0-9]+)x([0-9]+)/\1 \2/')
+adb shell input tap "$((sw*3/5))" "$((sh/2))"
+sleep 25
+adb shell "if test -f '$dir/arcane_ci_error'; then cat '$dir/arcane_ci_error'; exit 1; fi"
+adb shell "cat '$dir/arcane_ci_update'"
 pid=$(adb shell pidof "$pkg" | tr -d '\r')
 test -n "$pid"
 adb logcat -d --pid="$pid" > runtime-evidence/game-logcat.txt
