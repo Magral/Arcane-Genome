@@ -1,6 +1,6 @@
 [project]
 title = Arcane Genome
-version = 0.1.0
+version = 1.0.0
 
 [bootstrap]
 main_collection = /main/main.collectionc
@@ -15,7 +15,7 @@ game_binding = /input/game.input_bindingc
 
 [android]
 package = com.magral.arcanegenome
-version_code = 1
+version_code = 100
 
 app_icon_36x36 = /assets/icons/arcane_36.png
 app_icon_48x48 = /assets/icons/arcane_48.png

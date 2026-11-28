@@ -3,7 +3,7 @@ name: Проверки и сборка Defold
 # Save regression coverage includes v1->v2 migration, storage failures, invalid payloads and unsupported future profile versions.
 on:
   push:
-    branches: [main]
+    branches: [main, release/1.0.0]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -107,3 +107,39 @@ jobs:
           grep -F "package: name='com.magral.arcanegenome'" /tmp/arcane-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml
           python3 tools/android_icons.py "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          grep -F "versionCode='100' versionName='1.0.0'" /tmp/arcane-badging.txt
+          cp "$apk" "$RUNNER_TEMP/ArcaneGenome-1.0.0-arm64.apk"
+      - name: Сохранить подписанный APK для релиза
+        uses: actions/upload-artifact@v4
+        with:
+          name: arcane-genome-1.0.0-apk
+          path: ${{ runner.temp }}/ArcaneGenome-1.0.0-arm64.apk
+          if-no-files-found: error
+
+  publish-release:
+    if: github.ref == 'refs/heads/release/1.0.0'
+    needs: [lua-tests, defold-build, defold-smoke, android-build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: arcane-genome-1.0.0-apk
+          path: release-assets
+      - name: Проверить файл релиза
+        run: test -s release-assets/ArcaneGenome-1.0.0-arm64.apk
+      - name: Опубликовать Arcane Genome 1.0.0
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Arcane Genome 1.0.0
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          make_latest: true
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true
+          files: release-assets/ArcaneGenome-1.0.0-arm64.apk
+
