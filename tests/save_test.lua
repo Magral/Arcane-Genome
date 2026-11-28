@@ -69,7 +69,7 @@ assert(not committed and commit_error=="disk full")
 assert(runtime_profile.meta.total_kills==11 and runtime_profile.meta.best_level==1)
 assert(runtime_profile.evolution.genes.emberheart==nil and runtime_profile.quests.active==nil)
 local persisted
-local working_storage={save=function(_,name,data) persisted=save.copy(data);return true end}
+local working_storage={save=function(name,data) assert(name=="arcane_genome_profile");persisted=save.copy(data);return true end}
 assert(profile_persistence.commit(runtime_profile,runtime_evolution,runtime_quests,runtime_contracts,4,7,working_storage))
 assert(runtime_profile.meta.total_kills==15 and runtime_profile.meta.best_level==7)
 assert(runtime_profile.evolution.genes.emberheart==2 and runtime_profile.quests.active=="archivist")
