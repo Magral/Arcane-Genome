@@ -24,7 +24,8 @@ local function fit_hud(self,key)
     local r=self.hud_layout and self.hud_layout[key]
     if not r then return end
     local node=self[key]
-    local metrics=gui.get_text_metrics_from_node(node)
+    local font=gui.get_font_resource(gui.get_font(node))
+    local metrics=resource.get_text_metrics(font,gui.get_text(node))
     local scale=ui_runtime.fit(r,metrics.width,metrics.height)
     gui.set_scale(node,vmath.vector3(scale,scale,1))
 end
