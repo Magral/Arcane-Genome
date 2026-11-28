@@ -1,5 +1,6 @@
 script: "/main/arena.gui_script"
 adjust_reference: ADJUST_REFERENCE_PARENT
+max_nodes: 1024
 textures {
   name: "mage"
   texture: "/assets/mage.atlas"

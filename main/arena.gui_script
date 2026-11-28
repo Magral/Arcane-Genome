@@ -19,6 +19,7 @@ local run_modes = require "game.run_mode"
 local legacy_system = require "game.legacy"
 local particle_motion = require "game.particle_motion"
 local ui_runtime = require "game.ui_runtime"
+local arena_tiles = require "game.arena_tiles"
 local function fit_hud(self,key)
     local r=self.hud_layout and self.hud_layout[key]
     if not r then return end
@@ -34,7 +35,7 @@ end
 local persist_profile
 local MOVE_SPEED = 230
 local MAX_PARTICLES = 48
-local TILE = 74
+local TILE = 100
 local function v(x, y) return vmath.vector3(x, y, 0) end
 local function c(r, g, b, a) return vmath.vector4(r, g, b, a or 1) end
 local function box(pos, size, color, angle)
@@ -122,18 +123,17 @@ local function build_mage(self)
 end
 local function make_arena(self)
     self.tiles = {}
-    local cols = math.ceil(self.w / TILE) + 5
-    local rows = math.ceil(self.h / TILE) + 5
-    for y=-rows,rows do
-        for x=-cols,cols do
-            local wx, wy = x*TILE, y*TILE
-            local sx = self.center.x + (wx-wy)*0.5 - self.world.x*0.5
-            local sy = self.center.y + (wx+wy)*0.25 - self.world.y*0.25
-            local palette=self.biome_data
-            local floor=((x+y)%2==0) and palette.floor or palette.alt
-            local n = box(v(sx,sy),v(66,66),c(floor[1],floor[2],floor[3]),45)
-            self.tiles[#self.tiles+1]={node=n,x=x,y=y}
-        end
+    -- Генерируем только тайлы, чьи ромбические границы могут попасть в экран.
+    -- Большая сетка ±cols/rows создавала более 1400 GUI nodes и превышала лимит 512.
+    for _,cell in ipairs(arena_tiles.visible(self.w,self.h,TILE)) do
+        local x,y=cell.x,cell.y
+        local wx,wy=x*TILE,y*TILE
+        local sx=self.center.x+(wx-wy)*0.5-self.world.x*0.5
+        local sy=self.center.y+(wx+wy)*0.25-self.world.y*0.25
+        local palette=self.biome_data
+        local floor=((x+y)%2==0) and palette.floor or palette.alt
+        local n=box(v(sx,sy),v(TILE*0.9,TILE*0.9),c(floor[1],floor[2],floor[3]),45)
+        self.tiles[#self.tiles+1]={node=n,x=x,y=y}
     end
     self.decor = {}
     for i=1,14 do
@@ -939,7 +939,9 @@ function init(self)
         end)
         return
     end
-    print("[ARCANE_BOOT] init_ok")
+    local live_nodes=0
+    for _ in pairs(gui.__arcane_live_nodes or {}) do live_nodes=live_nodes+1 end
+    print(string.format("[ARCANE_BOOT] init_ok tiles=%d nodes=%d",#self.tiles,live_nodes))
 end
 local function update_impl(self,dt)
     local fps,worst=ui_runtime.frame(self.perf,dt)
