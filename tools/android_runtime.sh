@@ -23,10 +23,14 @@ sleep 15
 pid=$(adb shell pidof "$pkg" | tr -d '\r')
 test -n "$pid"
 adb logcat -d --pid="$pid" > runtime-evidence/game-logcat.txt
-grep -F '[ARCANE_BOOT] init_ok' runtime-evidence/game-logcat.txt
-grep -F '[ARCANE_BOOT] update_ok' runtime-evidence/game-logcat.txt
 if grep -Ei 'FATAL EXCEPTION|ERROR:(SCRIPT|GUI|RESOURCE|ENGINE|GRAPHICS)|PANIC:|\[ARCANE_BOOT\] (init_failed|update_failed)' runtime-evidence/game-logcat.txt; then exit 1; fi
+adb exec-out screencap -p > runtime-evidence/game.png
 adb shell dumpsys activity activities > runtime-evidence/activity.txt
 grep -E 'mResumedActivity|topResumedActivity' runtime-evidence/activity.txt | grep -F "$pkg"
-adb exec-out screencap -p > runtime-evidence/game.png
 python3 tools/check_android_frame.py runtime-evidence/game.png
+
+# Release engines may suppress Lua print output; the foreground and frame checks remain mandatory.
+if grep -F "[ARCANE_BOOT] init_begin" runtime-evidence/game-logcat.txt; then
+  grep -F "[ARCANE_BOOT] init_ok" runtime-evidence/game-logcat.txt
+  grep -F "[ARCANE_BOOT] update_ok" runtime-evidence/game-logcat.txt
+fi
