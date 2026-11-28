@@ -87,10 +87,16 @@ function M.normalize(data) return normalize(data) end
 function M.snapshot(profile)
  return normalize(profile)
 end
+local function profile_path(storage)
+ if type(storage.get_save_file)=="function" then
+  return storage.get_save_file("ArcaneGenome","arcane_genome_profile")
+ end
+ return "arcane_genome_profile"
+end
 function M.load(storage)
  storage=storage or sys
  if not storage or type(storage.load)~="function" then return defaults(),"storage_unavailable" end
- local ok,data=pcall(storage.load,"arcane_genome_profile")
+ local ok,data=pcall(function() return storage.load(profile_path(storage)) end)
  if not ok then return defaults(),"load_failed" end
  if data==nil then return defaults(),"new_profile" end
  if type(data)~="table" then return defaults(),"invalid_profile_data" end
@@ -102,7 +108,7 @@ function M.store(profile,storage)
  storage=storage or sys
  if not storage or type(storage.save)~="function" then return false,"storage_unavailable" end
  local safe=normalize(profile)
- local ok,result,err=pcall(storage.save,"arcane_genome_profile",safe)
+ local ok,result,err=pcall(function() return storage.save(profile_path(storage),safe) end)
  if not ok or result==false then return false,err or result or "save_failed" end
  return true
 end
