@@ -724,7 +724,8 @@ local function select_lab_gene(self,index)
 end
 function init(self)
     msg.post(".", "acquire_input_focus")
-    local w,h=window.get_size()
+    -- GUI и action.x/y используют логические координаты проекта, не физические пиксели окна.
+    local w,h=gui.get_width(),gui.get_height()
     self.w,self.h=w,h
     self.center=v(w*0.5,h*0.5)
     self.world=v(0,0)
@@ -888,7 +889,8 @@ function update(self,dt)
     self.autosave_timer=self.autosave_timer-dt
     if self.autosave_timer<=0 then persist_profile(self);self.autosave_timer=10 end
     if self.progress.choices then return end
-    if self.lab_open then refresh_lab(self);return end
+    -- Лаборатория обновляется при открытии и действиях игрока; симуляция здесь остановлена.
+    if self.lab_open then return end
     if self.service_open then return end
     if self.route_choice_open then return end
     local delta=self.target-self.world
@@ -1009,7 +1011,6 @@ function update(self,dt)
         persist_profile(self)
         self.run_saved=true
     end
-    if self.lab_open then refresh_lab(self) end
     local synergy_rate=1
     for _,synergy in ipairs(self.evolution.synergies) do synergy_rate=synergy_rate*(1+(synergy.rate or 0)) end
     self.cast_timer=self.cast_timer-dt*synergy_rate
