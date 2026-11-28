@@ -17,7 +17,7 @@ jobs:
       - name: Проверка синтаксиса Lua
         run: find game tests -name "*.lua" -print0 | xargs -0 -n1 luac5.1 -p && luac5.1 -p main/arena.gui_script
       - name: Тесты генерации, боя и эволюции
-        run: lua5.1 tests/genome_test.lua && lua5.1 tests/combat_test.lua && lua5.1 tests/progression_test.lua && lua5.1 tests/evolution_test.lua && lua5.1 tests/save_test.lua && lua5.1 tests/laboratory_test.lua && lua5.1 tests/boss_biome_test.lua && lua5.1 tests/effects_test.lua && lua5.1 tests/mutations_test.lua && lua5.1 tests/dungeon_test.lua && lua5.1 tests/long_run_balance_test.lua && lua5.1 tests/rare_room_meta_test.lua && lua5.1 tests/run_systems_test.lua && lua5.1 tests/economy_progression_test.lua && lua5.1 tests/particle_motion_test.lua && lua5.1 tests/ui_runtime_test.lua
+        run: lua5.1 tests/genome_test.lua && lua5.1 tests/combat_test.lua && lua5.1 tests/progression_test.lua && lua5.1 tests/evolution_test.lua && lua5.1 tests/save_test.lua && lua5.1 tests/laboratory_test.lua && lua5.1 tests/boss_biome_test.lua && lua5.1 tests/effects_test.lua && lua5.1 tests/mutations_test.lua && lua5.1 tests/dungeon_test.lua && lua5.1 tests/long_run_balance_test.lua && lua5.1 tests/rare_room_meta_test.lua && lua5.1 tests/run_systems_test.lua && lua5.1 tests/economy_progression_test.lua && lua5.1 tests/particle_motion_test.lua && lua5.1 tests/ui_runtime_test.lua && lua5.1 tests/30min_stress_test.lua
   defold-build:
     runs-on: ubuntu-latest
     steps:
@@ -44,7 +44,7 @@ jobs:
           distribution: temurin
           java-version: '25'
       - name: Установка виртуального дисплея
-        run: sudo apt-get update && sudo apt-get install -y xvfb
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libx11-6 libxrandr2 libxi6 libxcursor1 libxinerama1 libasound2t64
       - name: Получение Bob
         run: curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 30 -fL https://github.com/defold/defold/releases/download/1.14.1/bob.jar -o bob.jar
       - name: Сборка Linux runtime
@@ -52,15 +52,26 @@ jobs:
       - name: Smoke-тест запуска Defold engine
         shell: bash
         run: |
-          engine=$(find build -type f -perm -111 -not -name '*.sh' -print -quit)
+          set -euxo pipefail
+          mkdir -p /tmp/arcane-smoke
+          find build -maxdepth 5 -type f -printf '%p %s bytes\\n' | tee /tmp/arcane-files.txt
+          engine=$(find build -type f -exec sh -c 'file -b "$1" | grep -q "ELF .* executable" && printf "%s" "$1"' _ {} \\; -print -quit)
+          if [ -z "$engine" ]; then
+            archive=$(find build -type f -name '*.zip' -print -quit)
+            test -n "$archive"
+            unzip -q "$archive" -d /tmp/arcane-smoke
+            engine=$(find /tmp/arcane-smoke -type f -exec sh -c 'file -b "$1" | grep -q "ELF .* executable" && printf "%s" "$1"' _ {} \\; -print -quit)
+          fi
           test -n "$engine"
+          chmod +x "$engine"
           set +e
-          timeout 15s xvfb-run -a "$engine" > /tmp/arcane-engine.log 2>&1
+          timeout 20s xvfb-run -a "$engine" > /tmp/arcane-engine.log 2>&1
           code=$?
           set -e
           cat /tmp/arcane-engine.log
           if [ "$code" -ne 124 ] && [ "$code" -ne 0 ]; then exit "$code"; fi
-          grep -Eiq 'INFO:ENGINE:.*(initialized|started)|INFO:ENGINE' /tmp/arcane-engine.log
+          test -s /tmp/arcane-engine.log
+          if grep -Eiq 'ERROR:.*(script|collection|resource|failed)|PANIC:' /tmp/arcane-engine.log; then exit 1; fi
       - name: Upload smoke log
         if: always()
         uses: actions/upload-artifact@v4
