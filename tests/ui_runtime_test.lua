@@ -39,4 +39,9 @@ for _,s in ipairs({{720,1280},{720,1440},{720,1600},{720,1760},{1080,2400}}) do
  assert(ui.fit(l.progress_label,1000,40)<1)
  assert(ui.fit(l.progress_label,10,10)==1)
 end
-\nlocal ascii=ui.estimate_text_metrics("ARCANE",18)\nassert(ascii.characters==6 and ascii.width>0 and ascii.height>0)\nlocal cyrillic=ui.estimate_text_metrics("Мутация",18)\nassert(cyrillic.characters==7 and cyrillic.width==7*18*0.56)\nprint("HUD text metric fallback passed")\n
+
+local ascii=ui.estimate_text_metrics("ARCANE",18)
+assert(ascii.characters==6 and ascii.width>0 and ascii.height>0)
+local cyrillic=ui.estimate_text_metrics("Мутация",18)
+assert(cyrillic.characters==7 and cyrillic.width==7*18*0.56)
+print("HUD text metric fallback passed")

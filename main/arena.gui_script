@@ -956,7 +956,7 @@ function init(self)
 end
 local function update_impl(self,dt)
     local fps,worst=ui_runtime.frame(self.perf,dt)
-    if fps and sys.get_config("arcane.diagnostics","0")=="1" then
+    if fps and sys.get_config and sys.get_config("arcane.diagnostics","0")=="1" then
         print(string.format("HUD PERF fps=%.1f worst_ms=%.1f lua_kb=%.0f enemies=%d particles=%d tiles=%d projectiles=%d gui_nodes=%d",fps,worst,collectgarbage("count"),#self.enemies,#self.particles,#self.tiles,#self.projectiles,(function() local n=0 for _ in pairs(gui.__arcane_live_nodes or {}) do n=n+1 end return n end)()))
     end
     self.time=self.time+dt
