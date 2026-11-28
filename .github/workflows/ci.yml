@@ -1,5 +1,6 @@
 name: Проверки и сборка Defold
 # Release gate: полный Lua suite + воспроизводимые Bob 1.14.1 сборки; Android job только компилирует ARM64 и не публикует APK.
+# Save regression coverage includes v1->v2 migration, storage failures, invalid payloads and unsupported future profile versions.
 on:
   push:
     branches: [main]
