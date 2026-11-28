@@ -1,4 +1,4 @@
-font: "/builtins/fonts/vera.ttf"
+font: "/assets/DejaVuSans.ttf"
 material: "/builtins/fonts/font-df.material"
 size: 32
 antialias: 1

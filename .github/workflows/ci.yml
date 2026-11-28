@@ -26,6 +26,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - name: Подготовка кириллического шрифта
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-dejavu-core
+          cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf assets/DejaVuSans.ttf
+          cp /usr/share/doc/fonts-dejavu-core/copyright assets/DejaVuSans-LICENSE.txt
       - name: Получение Bob
         run: curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 30 -fL https://github.com/defold/defold/releases/download/1.14.1/bob.jar -o bob.jar
       - name: Подготовка ресурсов иконки
@@ -45,6 +51,12 @@ jobs:
           java-version: '25'
       - name: Установка виртуального дисплея
         run: sudo apt-get update && sudo apt-get install -y xvfb libglu1-mesa libopenal1 libpulse0 libasound2t64 libgl1 libx11-6 libxrandr2 libxi6 libxcursor1 libxinerama1 libasound2t64
+      - name: Подготовка кириллического шрифта
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-dejavu-core
+          cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf assets/DejaVuSans.ttf
+          cp /usr/share/doc/fonts-dejavu-core/copyright assets/DejaVuSans-LICENSE.txt
       - name: Получение Bob
         run: curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 30 -fL https://github.com/defold/defold/releases/download/1.14.1/bob.jar -o bob.jar
       - name: Сборка Linux runtime
@@ -104,6 +116,12 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Подготовка кириллического шрифта
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-dejavu-core
+          cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf assets/DejaVuSans.ttf
+          cp /usr/share/doc/fonts-dejavu-core/copyright assets/DejaVuSans-LICENSE.txt
       - name: Получение Bob
         run: curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 30 -fL https://github.com/defold/defold/releases/download/1.14.1/bob.jar -o bob.jar
       - name: Подготовка плотностей фирменной иконки
