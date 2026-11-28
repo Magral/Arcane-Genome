@@ -1,7 +1,7 @@
 local M={}
-M.menu_button_keys={"quest_button","contract_button","lab_button","difficulty_label"}
+M.menu_button_keys={"quest_button","contract_button","lab_button","character_button","inventory_button","difficulty_label"}
 M.recipe_button_keys={"recipe_button","craft_button","cross_button","evolve_button"}
-M.button_keys={"quest_button","contract_button","lab_button","difficulty_label","recipe_button","craft_button","cross_button","evolve_button"}
+M.button_keys={"quest_button","contract_button","lab_button","character_button","inventory_button","difficulty_label","recipe_button","craft_button","cross_button","evolve_button"}
 -- Координаты выбора в логическом пространстве GUI.
 function M.column(x,w,n)
  return math.max(1,math.min(n,math.floor(x/w*n)+1))
@@ -26,6 +26,8 @@ function M.layout(w,h)
   row(key,h-128,18+(i-1)*width/3,width/3,44)
  end
  row("difficulty_label",h-182,18,width/2,44)
+ row("character_button",h-182,18+width/2,width/4,44)
+ row("inventory_button",h-182,18+width*3/4,width/4,44)
  for i,key in ipairs({"recipe_button","craft_button","cross_button","evolve_button"}) do
   row(key,24,18+(i-1)*width/4,width/4,44)
  end

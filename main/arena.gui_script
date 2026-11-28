@@ -21,6 +21,7 @@ local particle_motion = require "game.particle_motion"
 local ui_runtime = require "game.ui_runtime"
 local run_lifecycle = require "game.run_lifecycle"
 local pause_screen = require "game.pause_screen"
+local profile_screens = require "game.profile_screens"
 local arena_tiles = require "game.arena_tiles"
 local function set_pause_screen(self,visible)
     self.pause_open=visible
@@ -762,6 +763,41 @@ local function select_lab_gene(self,index)
     end
     refresh_lab(self)
 end
+local function refresh_profile_screen(self)
+    if not self.profile_screen_content then return end
+    if self.profile_tab=="inventory" then
+        local lines,page,pages=profile_screens.inventory_page(self.evolution,self.inventory_page,5)
+        self.inventory_page=page
+        gui.set_text(self.profile_screen_content,table.concat(lines,"\\n"))
+        gui.set_text(self.profile_screen_title,"ИНВЕНТАРЬ")
+        gui.set_text(self.profile_screen_page,"СТРАНИЦА "..page.." / "..pages)
+        gui.set_enabled(self.profile_screen_previous,pages>1 and page>1)
+        gui.set_enabled(self.profile_screen_previous_bg,pages>1 and page>1)
+        gui.set_enabled(self.profile_screen_next,pages>1 and page<pages)
+        gui.set_enabled(self.profile_screen_next_bg,pages>1 and page<pages)
+        gui.set_enabled(self.profile_screen_page,true)
+        gui.set_color(self.profile_tab_character_bg,c(0.10,0.15,0.24,1))
+        gui.set_color(self.profile_tab_inventory_bg,c(0.14,0.38,0.42,1))
+    else
+        gui.set_text(self.profile_screen_content,table.concat(profile_screens.character_lines(self,self.evolution),"\\n"))
+        gui.set_text(self.profile_screen_title,"ХАРАКТЕРИСТИКИ")
+        gui.set_enabled(self.profile_screen_previous,false)
+        gui.set_enabled(self.profile_screen_previous_bg,false)
+        gui.set_enabled(self.profile_screen_next,false)
+        gui.set_enabled(self.profile_screen_next_bg,false)
+        gui.set_enabled(self.profile_screen_page,false)
+        gui.set_color(self.profile_tab_character_bg,c(0.14,0.38,0.42,1))
+        gui.set_color(self.profile_tab_inventory_bg,c(0.10,0.15,0.24,1))
+    end
+end
+
+local function set_profile_screen(self,visible,tab)
+    self.profile_screen_open=visible
+    if tab then self.profile_tab=tab;self.inventory_page=1 end
+    for _,node in ipairs(self.profile_screen_nodes or {}) do gui.set_enabled(node,visible) end
+    if visible then refresh_profile_screen(self) end
+end
+
 local function init_impl(self)
     -- Счётчик реальных GUI-узлов для диагностического режима.
     if not gui.__arcane_counting then
@@ -910,7 +946,10 @@ local function init_impl(self)
     self.quest_button=gui.new_text_node(v(78,h-54),"ЗАДАНИЯ")
     self.contract_button=gui.new_text_node(v(178,h-54),"[ КОНТРАКТЫ ]")
     self.difficulty_label=gui.new_text_node(v(190,h-108),"СЛОЖНОСТЬ: "..run_modes.get(self.run_difficulty).name)
+    self.character_button=gui.new_text_node(v(0,0),"ПЕРСОНАЖ")
+    self.inventory_button=gui.new_text_node(v(0,0),"ИНВЕНТАРЬ")
     gui.set_color(self.quest_button,c(0.55,0.95,0.82));gui.set_color(self.contract_button,c(1,0.78,0.36));gui.set_color(self.difficulty_label,c(1,0.65,0.5))
+    gui.set_color(self.character_button,c(0.72,0.86,1));gui.set_color(self.inventory_button,c(0.72,0.86,1))
     self.recipe_index=1
     self.evolution_label=gui.new_text_node(v(w*0.5,22),"ГЕНЕТИКА")
     gui.set_color(self.evolution_label,c(0.55,0.95,0.82))
@@ -934,6 +973,8 @@ local function init_impl(self)
         quest_button=c(0.08,0.27,0.22,0.96),
         contract_button=c(0.3,0.2,0.08,0.96),
         lab_button=c(0.28,0.22,0.08,0.96),
+        character_button=c(0.12,0.19,0.32,0.96),
+        inventory_button=c(0.12,0.19,0.32,0.96),
         difficulty_label=c(0.25,0.12,0.16,0.96),
         recipe_button=c(0.08,0.23,0.3,0.96),
         craft_button=c(0.08,0.23,0.3,0.96),
@@ -978,6 +1019,37 @@ local function init_impl(self)
     set_lab_visible(self,false)
     refresh_lab(self)
     persist_profile(self)
+    self.profile_screen_layout=profile_screens.layout(w,h)
+    local screen=self.profile_screen_layout
+    self.profile_screen_dim=box(v(screen.shade.x,screen.shade.y),v(screen.shade.w,screen.shade.h),c(0.005,0.012,0.03,0.84))
+    self.profile_screen_panel=box(v(screen.panel.x,screen.panel.y),v(screen.panel.w,screen.panel.h),c(0.035,0.055,0.105,0.99))
+    self.profile_screen_content_bg=box(v(screen.content.x,screen.content.y),v(screen.content.w,screen.content.h),c(0.06,0.085,0.14,1))
+    self.profile_screen_title=gui.new_text_node(v(screen.title.x,screen.title.y),"ХАРАКТЕРИСТИКИ")
+    gui.set_color(self.profile_screen_title,c(0.84,0.92,1))
+    gui.set_scale(self.profile_screen_title,vmath.vector3(0.68,0.68,1))
+    self.profile_tab_character_bg=box(v(screen.character_tab.x,screen.character_tab.y),v(screen.character_tab.w-4,screen.character_tab.h-4),c(0.14,0.38,0.42,1))
+    self.profile_tab_character=gui.new_text_node(v(screen.character_tab.x,screen.character_tab.y),"ХАРАКТЕРИСТИКИ")
+    gui.set_color(self.profile_tab_character,c(0.9,1,1));gui.set_scale(self.profile_tab_character,vmath.vector3(0.52,0.52,1));gui.move_below(self.profile_tab_character_bg,self.profile_tab_character)
+    self.profile_tab_inventory_bg=box(v(screen.inventory_tab.x,screen.inventory_tab.y),v(screen.inventory_tab.w-4,screen.inventory_tab.h-4),c(0.10,0.15,0.24,1))
+    self.profile_tab_inventory=gui.new_text_node(v(screen.inventory_tab.x,screen.inventory_tab.y),"ИНВЕНТАРЬ")
+    gui.set_color(self.profile_tab_inventory,c(0.84,0.9,1));gui.set_scale(self.profile_tab_inventory,vmath.vector3(0.52,0.52,1));gui.move_below(self.profile_tab_inventory_bg,self.profile_tab_inventory)
+    self.profile_screen_close_bg=box(v(screen.close.x,screen.close.y),v(screen.close.w-4,screen.close.h-4),c(0.34,0.14,0.18,1))
+    self.profile_screen_close=gui.new_text_node(v(screen.close.x,screen.close.y),"ЗАКРЫТЬ")
+    gui.set_color(self.profile_screen_close,c(1,0.88,0.9));gui.set_scale(self.profile_screen_close,vmath.vector3(0.44,0.44,1));gui.move_below(self.profile_screen_close_bg,self.profile_screen_close)
+    self.profile_screen_content=gui.new_text_node(v(screen.content.x,screen.content.y),"")
+    gui.set_color(self.profile_screen_content,c(0.88,0.92,1));gui.set_scale(self.profile_screen_content,vmath.vector3(0.56,0.56,1))
+    self.profile_screen_previous_bg=box(v(screen.previous.x,screen.previous.y),v(screen.previous.w-4,screen.previous.h-4),c(0.10,0.2,0.3,1))
+    self.profile_screen_previous=gui.new_text_node(v(screen.previous.x,screen.previous.y),"НАЗАД")
+    gui.set_color(self.profile_screen_previous,c(0.84,0.92,1));gui.set_scale(self.profile_screen_previous,vmath.vector3(0.52,0.52,1));gui.move_below(self.profile_screen_previous_bg,self.profile_screen_previous)
+    self.profile_screen_page=gui.new_text_node(v(screen.page.x,screen.page.y),"")
+    gui.set_color(self.profile_screen_page,c(0.66,0.78,0.92));gui.set_scale(self.profile_screen_page,vmath.vector3(0.48,0.48,1))
+    self.profile_screen_next_bg=box(v(screen.next.x,screen.next.y),v(screen.next.w-4,screen.next.h-4),c(0.10,0.2,0.3,1))
+    self.profile_screen_next=gui.new_text_node(v(screen.next.x,screen.next.y),"ДАЛЕЕ")
+    gui.set_color(self.profile_screen_next,c(0.84,0.92,1));gui.set_scale(self.profile_screen_next,vmath.vector3(0.52,0.52,1));gui.move_below(self.profile_screen_next_bg,self.profile_screen_next)
+    self.profile_screen_nodes={self.profile_screen_dim,self.profile_screen_panel,self.profile_screen_content_bg,self.profile_screen_title,self.profile_tab_character_bg,self.profile_tab_character,self.profile_tab_inventory_bg,self.profile_tab_inventory,self.profile_screen_close_bg,self.profile_screen_close,self.profile_screen_content,self.profile_screen_previous_bg,self.profile_screen_previous,self.profile_screen_page,self.profile_screen_next_bg,self.profile_screen_next}
+    self.profile_screen_open=false
+    self.profile_tab="character"
+    set_profile_screen(self,false)
     self.pause_layout=pause_screen.layout(w,h)
     local toggle=self.pause_layout.toggle
     self.pause_toggle_bg=box(v(toggle.x,toggle.y),v(toggle.w-4,toggle.h-4),c(0.12,0.2,0.31,0.98))
@@ -1026,6 +1098,7 @@ local function finish_run(self)
     if self.run_saved then return end
     self.run_saved=true
     set_pause_screen(self,false)
+    set_profile_screen(self,false)
     run_lifecycle.clear_visuals(self,gui)
     save_profile.record_run(self.profile,self.run_elapsed,self.route_index,{bosses=self.run_bosses or 0})
     persist_profile(self)
@@ -1050,6 +1123,7 @@ end
 local function update_impl(self,dt)
     if self.run_saved then return end
     if self.pause_open then return end
+    if self.profile_screen_open then return end
     if self.player_hp<=0 then finish_run(self);return end
     local fps,worst=ui_runtime.frame(self.perf,dt)
     if fps and sys.get_config and sys.get_config("arcane.diagnostics","0")=="1" then
@@ -1322,6 +1396,15 @@ function on_input(self,action_id,action)
             if pause_screen.hit(self.pause_layout.resume,action.x,action.y) then set_pause_screen(self,false) end
             return true
         end
+        if self.profile_screen_open then
+            local profile_action=profile_screens.button_at(self.profile_screen_layout,action.x,action.y)
+            if profile_action=="close" then set_profile_screen(self,false)
+            elseif profile_action=="character_tab" then set_profile_screen(self,true,"character")
+            elseif profile_action=="inventory_tab" then set_profile_screen(self,true,"inventory")
+            elseif profile_action=="previous" then self.inventory_page=math.max(1,self.inventory_page-1);refresh_profile_screen(self)
+            elseif profile_action=="next" then self.inventory_page=self.inventory_page+1;refresh_profile_screen(self) end
+            return true
+        end
         if pause_screen.hit(self.pause_layout.toggle,action.x,action.y) then
             set_pause_screen(self,true)
             return true
@@ -1441,6 +1524,8 @@ function on_input(self,action_id,action)
             return true
         end
         local hud_button=ui_runtime.button_at(self.hud_layout,action.x,action.y)
+        if hud_button=="character_button" then set_profile_screen(self,true,"character");return true end
+        if hud_button=="inventory_button" then set_profile_screen(self,true,"inventory");return true end
         if hud_button=="difficulty_label" then
             local unlocked=run_modes.list(self.meta);local index=1
             for i,id in ipairs(unlocked) do if id==self.run_difficulty then index=i end end
