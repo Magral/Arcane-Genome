@@ -223,3 +223,5 @@ APK, предварительные сборки и релизы не публи
 - Новый smoke после исправления узлов и font fallback подтвердил `init_ok tiles=485 nodes=664`; далее выявлена ошибка диагностики: `sys.get_config` не предоставлен в GUI script runtime. Вызов теперь проверяется на наличие API перед использованием. Исправлен формат строк в новом Lua unit test (реальные переводы строк вместо литералов `\\n`).
 
 - Defold smoke подтвердил успешный запуск GUI и первый update без ошибок: `init_ok tiles=485 nodes=659`. Smoke gate уточнён: ошибки OpenAL на беззвучном Xvfb runner не считаются ошибками игры; блокируют только SCRIPT/GUI/RESOURCE/ENGINE/GRAPHICS, PANIC и ARCANE_BOOT init/update failures.
+
+- Поправлено условие smoke gate: предыдущая строка regex осталась старой из-за несовпадения экранирования при обновлении workflow и ловила безвредное `ERROR:SOUND` на runner без аудиоустройства. Новый фильтр проверяет только игровые subsystem errors и runtime traceback.

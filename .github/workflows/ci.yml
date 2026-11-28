@@ -77,7 +77,7 @@ jobs:
             cat "$logfile" | tee -a /tmp/arcane-engine.log
           done
           test -s /tmp/arcane-engine.log
-          if grep -Eiq 'ERROR:.*(script|collection|resource|failed)|PANIC:|\[ARCANE_BOOT\] (init_failed|update_failed)' /tmp/arcane-engine.log; then exit 1; fi
+          if grep -Eiq 'ERROR:(SCRIPT|GUI|RESOURCE|ENGINE|GRAPHICS)|PANIC:|\[ARCANE_BOOT\] (init_failed|update_failed)' /tmp/arcane-engine.log; then exit 1; fi
           grep -F '[ARCANE_BOOT] init_ok' /tmp/arcane-engine.log
       - name: Upload smoke log
         if: always()
