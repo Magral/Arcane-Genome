@@ -586,6 +586,7 @@ persist_profile=function(self)
         self.pending_kills,self.progress.level
     )
     if ok then
+        print(string.format("[ARCANE_SAVE] stored seconds=%d",math.floor(self.profile.meta.total_run_seconds or 0)))
         self.pending_kills=0
         if self.save_error then
             self.save_error=nil
@@ -798,6 +799,7 @@ local function init_impl(self)
     self.boss_alive=false
     self.progress=progression.new(self.seed)
     self.profile,self.profile_load_status=save_profile.load()
+    print(string.format("[ARCANE_SAVE] load=%s seconds=%d",self.profile_load_status,math.floor(self.profile.meta.total_run_seconds or 0)))
     self.profile_read_only=self.profile_load_status=="load_failed" or self.profile_load_status=="storage_unavailable" or self.profile_load_status=="invalid_profile_data" or self.profile_load_status=="unsupported_profile_version"
     self.quests=quest_system.new(self.profile.quests)
     self.contracts=contract_system.normalize(self.profile.contracts and self.profile.contracts.list or nil)

@@ -38,8 +38,22 @@ fi
 
 # Restart and verify the game remains functional after autosave.
 adb shell am force-stop "$pkg"
+adb logcat -c
 adb shell monkey -p "$pkg" 1
 sleep 15
+adb logcat -d --pid="$(adb shell pidof "$pkg" | tr -d '\r')" > runtime-evidence/restart-logcat.txt
 adb exec-out screencap -p > runtime-evidence/restart.png
 python3 tools/check_android_frame.py runtime-evidence/restart.png
 adb shell dumpsys audio > runtime-evidence/audio.txt
+
+python3 - <<'PY'
+import re
+from pathlib import Path
+before=Path('runtime-evidence/game-logcat.txt').read_text()
+after=Path('runtime-evidence/restart-logcat.txt').read_text()
+saved=re.findall(r'\[ARCANE_SAVE\] stored seconds=(\d+)',before)
+loaded=re.findall(r'\[ARCANE_SAVE\] load=loaded seconds=(\d+)',after)
+assert saved and loaded, 'Missing save/load runtime evidence'
+assert int(saved[-1])>0 and int(loaded[0])==int(saved[-1]), (saved,loaded)
+print('Profile persistence verified:',saved[-1],loaded[0])
+PY
