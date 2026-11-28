@@ -487,8 +487,8 @@ local function open_route_choice(self)
     local current=self.route_room
     local ids=current.branches
     local names={sanctuary="Святилище",nest="Гнездо",rift="Разлом",vault="Хранилище",genesis_sanctum="Святилище генезиса"}
-    gui.set_text(self.route_choice_labels[1],"1. "..(names[ids[1]] or ids[1]).."  /  выбрать")
-    gui.set_text(self.route_choice_labels[2],"2. "..(names[ids[2]] or ids[2]).."  /  выбрать")
+    gui.set_text(self.route_choice_labels[1],"1. "..(names[ids[1]] or ids[1]))
+    gui.set_text(self.route_choice_labels[2],"2. "..(names[ids[2]] or ids[2]))
     for _,node in ipairs(self.route_choice_labels) do gui.set_enabled(node,true) end
 end
 local function create_boss_visual(self,enemy)
@@ -860,7 +860,7 @@ local function init_impl(self)
     self.hud_layout=ui_runtime.layout(w,h)
     self.title=gui.new_text_node(v(18,h-26),"ARCANE GENOME  /  AUTOCAST")
     gui.set_color(self.title,c(0.72,0.82,1))
-    self.element_label=gui.new_text_node(v(18,24),"FIRE  •  FROST  •  STORM")
+    self.element_label=gui.new_text_node(v(18,24),"ОГОНЬ • ЛЁД • ГРОМ")
     self.biome_label=gui.new_text_node(v(w*0.5,h-48),self.biome_data.name.."  /  "..self.biome_data.subtitle)
     self.route_label=gui.new_text_node(v(w*0.5,h-70),"КОМНАТА 1/8: "..self.route_room.name)
     self.service_panel=gui.new_box_node(v(w*0.5,h*0.5),v(w*0.86,h*0.34))
@@ -872,7 +872,7 @@ local function init_impl(self)
     gui.set_enabled(self.service_panel,false);gui.set_enabled(self.service_title,false);gui.set_enabled(self.service_actions,false)
     self.service_open=nil
     self.route_choice_labels={gui.new_text_node(v(w*0.27,h*0.38),""),gui.new_text_node(v(w*0.73,h*0.38),"")}
-    for _,node in ipairs(self.route_choice_labels) do gui.set_color(node,c(1,0.82,0.38));gui.set_enabled(node,false) end
+    for _,node in ipairs(self.route_choice_labels) do gui.set_color(node,c(1,0.82,0.38));gui.set_scale(node,vmath.vector3(0.42,0.42,1));gui.set_enabled(node,false) end
     gui.set_color(self.biome_label,c(self.biome_data.accent[1],self.biome_data.accent[2],self.biome_data.accent[3]))
     gui.set_color(self.route_label,c(0.92,0.78,0.48))
     gui.set_color(self.element_label,c(0.55,0.72,1))
@@ -898,17 +898,17 @@ local function init_impl(self)
         self.save_error=true
         hud_text(self,"status_label",self.last_evolution)
     end
-    self.quest_button=gui.new_text_node(v(78,h-54),"[ NPC ]")
+    self.quest_button=gui.new_text_node(v(78,h-54),"ЗАДАНИЯ")
     self.contract_button=gui.new_text_node(v(178,h-54),"[ КОНТРАКТЫ ]")
     self.difficulty_label=gui.new_text_node(v(190,h-108),"СЛОЖНОСТЬ: "..run_modes.get(self.run_difficulty).name)
     gui.set_color(self.quest_button,c(0.55,0.95,0.82));gui.set_color(self.contract_button,c(1,0.78,0.36));gui.set_color(self.difficulty_label,c(1,0.65,0.5))
     self.recipe_index=1
-    self.evolution_label=gui.new_text_node(v(w*0.5,22),"RECIPE | CRAFT | CROSS | EVOLVE")
+    self.evolution_label=gui.new_text_node(v(w*0.5,22),"ГЕНЕТИКА")
     gui.set_color(self.evolution_label,c(0.55,0.95,0.82))
     self.material_label=gui.new_text_node(v(w-300,50),"C 0  F 0  S 0  P 0")
     gui.set_pivot(self.material_label,gui.PIVOT_W)
     gui.set_color(self.material_label,c(0.65,0.9,0.85))
-    self.lab_button=gui.new_text_node(v(w-66,h-54),"[ LAB ]")
+    self.lab_button=gui.new_text_node(v(w-66,h-54),"ЛАБОРАТОРИЯ")
     gui.set_color(self.lab_button,c(0.95,0.76,0.35))
     for i,key in ipairs({"recipe_button","craft_button","cross_button","evolve_button"}) do
         self[key]=gui.new_text_node(v(0,0),({"РЕЦЕПТ","СОЗДАТЬ","СКРЕСТИТЬ","ЭВОЛЮЦИЯ"})[i])
@@ -970,7 +970,32 @@ function init(self)
     for _ in pairs(gui.__arcane_live_nodes or {}) do live_nodes=live_nodes+1 end
     print(string.format("[ARCANE_BOOT] init_ok tiles=%d nodes=%d",#self.tiles,live_nodes))
 end
+local function finish_run(self)
+    if self.run_saved then return end
+    self.run_saved=true
+    save_profile.record_run(self.profile,self.run_elapsed,self.route_index,{bosses=self.run_bosses or 0})
+    persist_profile(self)
+    self.route_choice_open=false
+    self.service_open=nil
+    self.progress.choices=nil
+    set_lab_visible(self,false)
+    for _,nodes in ipairs({self.route_choice_labels,self.choice_labels}) do
+        for _,node in ipairs(nodes) do gui.set_enabled(node,false) end
+    end
+    for _,node in ipairs({self.service_panel,self.service_title,self.service_actions}) do gui.set_enabled(node,false) end
+    hud_text(self,"title","ПОРАЖЕНИЕ")
+    local panel=box(v(self.w/2,self.h/2),v(self.w*0.9,180),c(0.035,0.045,0.09,1))
+    local label=gui.new_text_node(v(self.w/2,self.h/2+32),"ЗАБЕГ ЗАВЕРШЁН")
+    local restart=gui.new_text_node(v(self.w/2,self.h/2-38),"НАЧАТЬ ЗАНОВО")
+    local button=box(v(self.w/2,self.h/2-38),v(self.w*0.78,60),c(0.16,0.32,0.43))
+    gui.move_below(button,restart)
+    gui.set_scale(label,v(0.65,0.65)+vmath.vector3(0,0,1))
+    gui.set_scale(restart,vmath.vector3(0.65,0.65,1))
+    self.restart_button=button
+end
 local function update_impl(self,dt)
+    if self.run_saved then return end
+    if self.player_hp<=0 then finish_run(self);return end
     local fps,worst=ui_runtime.frame(self.perf,dt)
     if fps and sys.get_config and sys.get_config("arcane.diagnostics","0")=="1" then
         print(string.format("HUD PERF fps=%.1f worst_ms=%.1f lua_kb=%.0f enemies=%d particles=%d tiles=%d projectiles=%d gui_nodes=%d",fps,worst,collectgarbage("count"),#self.enemies,#self.particles,#self.tiles,#self.projectiles,(function() local n=0 for _ in pairs(gui.__arcane_live_nodes or {}) do n=n+1 end return n end)()))
@@ -1104,12 +1129,7 @@ local function update_impl(self,dt)
     hud_text(self,"material_label","C "..mats.cinder.."  F "..mats.frost.."  S "..mats.storm.."  P "..mats.prism)
     if self.last_drop then hud_text(self,"status_label","+"..self.last_drop.xp.." XP  "..(self.last_drop.item and self.last_drop.item.name or "геноматериалы")) end
     if self.contracts and self.contracts[1] then hud_text(self,"contract_button","[ КОНТРАКТЫ "..tostring(self.contracts.progress[self.contracts[1].id] or 0).."/"..tostring((function() for _,n in pairs(self.contracts[1].goal) do return n end end)()).." ]") end
-    if self.player_hp<=0 and not self.run_saved then
-        save_profile.record_run(self.profile,self.run_elapsed,self.route_index,{bosses=self.run_bosses or 0})
-        hud_text(self,"title","DEFEATED  /  TAP TO RESTART")
-        persist_profile(self)
-        self.run_saved=true
-    end
+    if self.player_hp<=0 then finish_run(self);return end
     local synergy_rate=1
     for _,synergy in ipairs(self.evolution.synergies) do synergy_rate=synergy_rate*(1+(synergy.rate or 0)) end
     self.cast_timer=self.cast_timer-dt*synergy_rate
@@ -1238,6 +1258,12 @@ function update(self,dt)
 end
 function on_input(self,action_id,action)
     if action_id==hash("touch") and action.pressed then
+        if self.run_saved then
+            if self.restart_button and gui.pick_node(self.restart_button,action.x,action.y) then
+                msg.post("@system:", "reboot")
+            end
+            return true
+        end
         if self.service_open then
             local choice=ui_runtime.column(action.x,self.w,3)
             if choice==3 then
@@ -1306,13 +1332,6 @@ function on_input(self,action_id,action)
             hud_text(self,"status_label",self.last_evolution)
             return true
         end
-        if self.route_choice_open then
-            if action.y>self.h*0.28 and action.y<self.h*0.5 then
-                enter_route_room(self,action.x<self.w*0.5 and 1 or 2)
-                return true
-            end
-            return true
-        end
         if self.lab_open then
             if action.y<self.h*0.20 then
                 if action.x<self.w*0.25 then
@@ -1371,6 +1390,13 @@ function on_input(self,action_id,action)
         if ui_runtime.hit(self.hud_layout.lab_button,action.x,action.y) then
             set_lab_visible(self,true)
             refresh_lab(self)
+            return true
+        end
+        if self.route_choice_open then
+            if action.y>self.h*0.28 and action.y<self.h*0.5 then
+                enter_route_room(self,action.x<self.w*0.5 and 1 or 2)
+                return true
+            end
             return true
         end
         if self.progress.choices then
