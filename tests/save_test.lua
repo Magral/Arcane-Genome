@@ -1,4 +1,5 @@
 local save=require "game.save"
+local profile_persistence=require "game.profile_persistence"
 local evolution=require "game.evolution"
 local memory=nil
 local storage={
@@ -55,3 +56,26 @@ save.record_run(negative,-500,-20,{bosses=-3})
 assert(negative.meta.best_run_seconds==0 and negative.meta.deepest_room==1)
 assert(negative.meta.legacy.points==0)
 print("OK: profile round-trip, validation, corruption guards, non-finite progression inputs and storage failures")
+
+-- Runtime persistence commits must be transactional: failed writes cannot consume pending kills.
+local runtime_profile=save.defaults()
+runtime_profile.meta.total_kills=11
+local runtime_evolution={materials={cinder=8},genes={emberheart=2}}
+local runtime_quests={active="archivist",stage=1,progress={relics=2}}
+local runtime_contracts={list={{id="exterminator"}},claimed={exterminator=true}}
+local failed_storage={save=function() return false,"disk full" end}
+local committed,commit_error=profile_persistence.commit(runtime_profile,runtime_evolution,runtime_quests,runtime_contracts,4,7,failed_storage)
+assert(not committed and commit_error=="disk full")
+assert(runtime_profile.meta.total_kills==11 and runtime_profile.meta.best_level==1)
+assert(runtime_profile.evolution.genes.emberheart==nil and runtime_profile.quests.active==nil)
+local persisted
+local working_storage={save=function(_,name,data) persisted=save.copy(data);return true end}
+assert(profile_persistence.commit(runtime_profile,runtime_evolution,runtime_quests,runtime_contracts,4,7,working_storage))
+assert(runtime_profile.meta.total_kills==15 and runtime_profile.meta.best_level==7)
+assert(runtime_profile.evolution.genes.emberheart==2 and runtime_profile.quests.active=="archivist")
+assert(persisted.meta.total_kills==15 and persisted.meta.best_level==7)
+local still_safe=save.defaults()
+local throwing_storage={save=function() error("I/O failure") end}
+local threw_ok=profile_persistence.commit(still_safe,{}, {},{},9,4,throwing_storage)
+assert(not threw_ok and still_safe.meta.total_kills==0)
+print("OK: transactional runtime saves preserve pending progress after storage failures")

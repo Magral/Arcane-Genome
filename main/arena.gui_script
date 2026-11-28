@@ -6,6 +6,7 @@ local effects = require "game.effects"
 local loot = require "game.loot"
 local evolution = require "game.evolution"
 local save_profile = require "game.save"
+local profile_persistence = require "game.profile_persistence"
 local laboratory = require "game.laboratory"
 local biome_system = require "game.biome"
 local boss_system = require "game.boss"
@@ -554,13 +555,25 @@ local function nearest_enemy(self)
     return best
 end
 persist_profile=function(self)
-    self.profile.evolution=save_profile.copy(self.evolution)
-    self.profile.quests=save_profile.copy(self.quests)
-    self.profile.contracts={list=save_profile.copy(self.contracts)}
-    self.profile.meta.best_level=math.max(self.profile.meta.best_level,self.progress.level)
-    self.profile.meta.total_kills=self.profile.meta.total_kills+self.pending_kills
-    self.pending_kills=0
-    save_profile.store(self.profile)
+    local ok,err=profile_persistence.commit(
+        self.profile,self.evolution,self.quests,{list=self.contracts},
+        self.pending_kills,self.progress.level
+    )
+    if ok then
+        self.pending_kills=0
+        if self.save_error then
+            self.save_error=nil
+            self.last_evolution="ПРОГРЕСС СОХРАНЁН"
+            if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+        end
+    else
+        if not self.save_error then
+            self.last_evolution="ОШИБКА СОХРАНЕНИЯ: "..tostring(err or "неизвестная ошибка")
+            if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+        end
+        self.save_error=true
+    end
+    return ok,err
 end
 local function award_enemy(self,enemy)
     if enemy.rewarded then return end
