@@ -43,13 +43,13 @@ jobs:
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
       - name: Получение Bob
-        run: curl -fL https://github.com/defold/defold/releases/download/1.14.1/bob.jar -o bob.jar
+        run: curl --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 30 -fL https://github.com/defold/defold/releases/download/1.14.1/bob.jar -o bob.jar
       - name: Проверка компиляции Android ARM64 (без публикации APK)
-        run: java -jar bob.jar --platform arm64-android --archive --bundle-output build/android resolve build bundle
+        run: java -jar bob.jar --platform arm64-android --archive --bundle-output "$RUNNER_TEMP/arcane-android" resolve build bundle
 
       - name: Проверка итогового Android Manifest
         run: |
-          apk=$(find build/android -name '*.apk' -print -quit)
+          apk=$(find "$RUNNER_TEMP/arcane-android" -name '*.apk' -print -quit)
           test -n "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | tee /tmp/arcane-badging.txt
           grep -F "package: name='com.magral.arcanegenome'" /tmp/arcane-badging.txt
