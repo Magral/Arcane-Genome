@@ -114,3 +114,11 @@ APK, предварительные сборки и релизы не публи
 - Выходной пакет перенесён в RUNNER_TEMP/arcane-android; добавлены повторные попытки загрузки Bob.
 - Manifest ещё не получен; проверка плотностей иконки и визуальной геометрии HUD остаётся открытой.
 - APK и релиз не публикуются.
+
+## Подтверждённый Android Manifest и плотности
+
+- CI 46112591694 (8926b61): Lua, WASM, Android bundle и aapt успешно.
+- Package com.magral.arcanegenome, 0.1.0 / code 1, min SDK 21, target/compile SDK 36, ARM64 и ARMv7, OpenGL ES 3.0, debuggable=false, sensorPortrait, notch_support=true.
+- Разрешения: INTERNET, ACCESS_NETWORK_STATE, WAKE_LOCK.
+- Генератор производных PNG из существующего arcane.png (nearest-neighbor), 36/48/72/96/144/192; запускается перед Bob. Проверка APK сравнивает размеры и RGBA-пиксели каждой плотности. Производные файлы создаются в runner, не хранятся в Git; локально перед сборкой выполнить python3 tools/android_icons.py (Pillow).
+- Проверка нового CI ожидается. Физический HUD и подпись стабильного релиза не проверены. APK и релиз не публикуются.
