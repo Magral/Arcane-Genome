@@ -28,3 +28,14 @@ local p={}
 local fps,worst=ui.frame(p,5)
 assert(fps==0.2 and worst==5000)
 print("HUD layout and frame diagnostics passed")
+
+for _,s in ipairs({{720,1280},{720,1440},{720,1600},{720,1760},{1080,2400}}) do
+ local l=ui.layout(s[1],s[2])
+ for i,key in ipairs({"recipe_button","craft_button","cross_button","evolve_button"}) do
+  local r=l[key]
+  assert(ui.action(l,r.x+r.w/2,r.y)==i)
+ end
+ assert(ui.action(l,s[1]/2,74)==nil)
+ assert(ui.fit(l.progress_label,1000,40)<1)
+ assert(ui.fit(l.progress_label,10,10)==1)
+end

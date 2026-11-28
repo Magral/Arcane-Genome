@@ -19,9 +19,17 @@ local run_modes = require "game.run_mode"
 local legacy_system = require "game.legacy"
 local particle_motion = require "game.particle_motion"
 local ui_runtime = require "game.ui_runtime"
+local function fit_hud(self,key)
+    local r=self.hud_layout and self.hud_layout[key]
+    if not r then return end
+    local node=self[key]
+    local metrics=gui.get_text_metrics_from_node(node)
+    local scale=ui_runtime.fit(r,metrics.width,metrics.height)
+    gui.set_scale(node,vmath.vector3(scale,scale,1))
+end
 local function hud_text(self,key,value)
     self.hud_cache=self.hud_cache or {}
-    if ui_runtime.changed(self.hud_cache,key,value) then gui.set_text(self[key],value) end
+    if ui_runtime.changed(self.hud_cache,key,value) then gui.set_text(self[key],value);fit_hud(self,key) end
 end
 local persist_profile
 local MOVE_SPEED = 230
@@ -189,8 +197,8 @@ local function recolor_biome(self)
         gui.set_color(d.base,c(accent[1]*0.55,accent[2]*0.42,accent[3]*0.65))
         gui.set_color(d.rune,c(accent[1],accent[2],accent[3],0.85))
     end
-    if self.biome_label then gui.set_text(self.biome_label,self.biome_data.name.."  /  "..self.biome_data.subtitle) end
-    if self.status_label then gui.set_text(self.status_label,"Новый биом: "..self.biome_data.name) end
+    if self.biome_label then hud_text(self,"biome_label",self.biome_data.name.."  /  "..self.biome_data.subtitle) end
+    if self.status_label then hud_text(self,"status_label","Новый биом: "..self.biome_data.name) end
 end
 local function shift_biome(self)
     local next_biome=biome_system.roll(self.seed+self.kills*97,self.biome)
@@ -329,7 +337,7 @@ local function grant_room_reward(self,kind)
     end
     evolution.add_materials(self.evolution,mats)
     persist_profile(self)
-    if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+    if self.status_label then hud_text(self,"status_label",self.last_evolution) end
 end
 local function open_quest_npc(self,npc_id)
     self.quest_npc=npc_id
@@ -368,7 +376,7 @@ local function update_room_interactions(self)
     if not self.secret_room_active then
         if dungeon.reveal_secret(self.route_room,self.world.x,self.world.y,96) then
             self.last_evolution="Обнаружен скрытый проход!"
-            if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+            if self.status_label then hud_text(self,"status_label",self.last_evolution) end
         end
         local chamber=dungeon.enter_secret(self.route_room,self.world.x,self.world.y,34)
         if chamber then
@@ -378,7 +386,7 @@ local function update_room_interactions(self)
             self.world=v(0,0);self.target=v(0,0)
             self.last_evolution="Секретная камера обнаружена: исследуй тайник"
             rebuild_room_geometry(self)
-            if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+            if self.status_label then hud_text(self,"status_label",self.last_evolution) end
             return
         end
     else
@@ -392,13 +400,13 @@ local function update_room_interactions(self)
             self.last_evolution="Секретная камера исследована: +2 призмы"
             rebuild_room_geometry(self)
             persist_profile(self)
-            if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+            if self.status_label then hud_text(self,"status_label",self.last_evolution) end
             return
         end
     end
     if dungeon.claim_point(self.active_room or self.route_room,"mechanism",self.world.x,self.world.y,30) then
         self.last_evolution="Механизм: ловушки и подвижные блоки отключены"
-        if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+        if self.status_label then hud_text(self,"status_label",self.last_evolution) end
     end
     for _,kind in ipairs({"chest","event"}) do
         if dungeon.claim_point(self.active_room or self.route_room,kind,self.world.x,self.world.y,34) then grant_room_reward(self,kind) end
@@ -450,7 +458,7 @@ local function enter_route_room(self,choice)
     recolor_biome(self)
     if self.route_label then
         local route_length=self.run_difficulty=="endless" and "∞" or tostring(#self.route)
-        gui.set_text(self.route_label,"КОМНАТА "..index.."/"..route_length..": "..self.route_room.name.." ["..self.route_room.biome.."]")
+        hud_text(self,"route_label","КОМНАТА "..index.."/"..route_length..": "..self.route_room.name.." ["..self.route_room.biome.."]")
     end
     for _,node in ipairs(self.route_choice_labels or {}) do gui.set_enabled(node,false) end
     persist_profile(self)
@@ -546,7 +554,7 @@ local function spawn_boss(self)
     self.enemies[#self.enemies+1]=enemy
     self.boss_alive=true
     self.last_evolution="ГЕНЕТИЧЕСКИЙ БОСС: "..enemy.name
-    if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+    if self.status_label then hud_text(self,"status_label",self.last_evolution) end
 end
 local function nearest_enemy(self)
     local best, distance=nil,math.huge
@@ -563,7 +571,7 @@ persist_profile=function(self)
     if self.profile_read_only then
         if not self.save_error then
             self.last_evolution="ОШИБКА СОХРАНЕНИЯ ИЛИ НЕПОДДЕРЖИВАЕМАЯ ВЕРСИЯ — ЗАПИСЬ ЗАБЛОКИРОВАНА"
-            if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+            if self.status_label then hud_text(self,"status_label",self.last_evolution) end
         end
         self.save_error=true
         return false,"profile_load_failed"
@@ -577,12 +585,12 @@ persist_profile=function(self)
         if self.save_error then
             self.save_error=nil
             self.last_evolution="ПРОГРЕСС СОХРАНЁН"
-            if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+            if self.status_label then hud_text(self,"status_label",self.last_evolution) end
         end
     else
         if not self.save_error then
             self.last_evolution="ОШИБКА СОХРАНЕНИЯ: "..tostring(err or "неизвестная ошибка")
-            if self.status_label then gui.set_text(self.status_label,self.last_evolution) end
+            if self.status_label then hud_text(self,"status_label",self.last_evolution) end
         end
         self.save_error=true
     end
@@ -843,7 +851,7 @@ function init(self)
     if self.profile_read_only then
         self.last_evolution="ОШИБКА ЧТЕНИЯ СОХРАНЕНИЯ — ЗАПИСЬ ЗАБЛОКИРОВАНА"
         self.save_error=true
-        gui.set_text(self.status_label,self.last_evolution)
+        hud_text(self,"status_label",self.last_evolution)
     end
     self.quest_button=gui.new_text_node(v(78,h-54),"[ NPC ]")
     self.contract_button=gui.new_text_node(v(178,h-54),"[ КОНТРАКТЫ ]")
@@ -857,10 +865,15 @@ function init(self)
     gui.set_color(self.material_label,c(0.65,0.9,0.85))
     self.lab_button=gui.new_text_node(v(w-66,h-54),"[ LAB ]")
     gui.set_color(self.lab_button,c(0.95,0.76,0.35))
+    for i,key in ipairs({"recipe_button","craft_button","cross_button","evolve_button"}) do
+        self[key]=gui.new_text_node(v(0,0),({"РЕЦЕПТ","СОЗДАТЬ","СКРЕСТИТЬ","ЭВОЛЮЦИЯ"})[i])
+        gui.set_color(self[key],c(0.55,0.95,0.82))
+    end
     for key,r in pairs(self.hud_layout) do
         local node=self[key]
         gui.set_pivot(node,gui.PIVOT_W)
         gui.set_position(node,v(r.x,r.y))
+        fit_hud(self,key)
     end
     self.perf={}
     self.lab_panel=gui.new_box_node(v(w*0.5,h*0.5),v(w*0.94,h*0.74))
@@ -898,7 +911,7 @@ end
 function update(self,dt)
     local fps,worst=ui_runtime.frame(self.perf,dt)
     if fps and sys.get_config("arcane.diagnostics","0")=="1" then
-        print(string.format("HUD PERF fps=%.1f worst_ms=%.1f lua_kb=%.0f enemies=%d particles=%d",fps,worst,collectgarbage("count"),#self.enemies,#self.particles))
+        print(string.format("HUD PERF fps=%.1f worst_ms=%.1f lua_kb=%.0f enemies=%d particles=%d tiles=%d projectiles=%d",fps,worst,collectgarbage("count"),#self.enemies,#self.particles,#self.tiles,#self.projectiles))
     end
     self.time=self.time+dt
     if not self.run_saved then
@@ -1023,11 +1036,11 @@ function update(self,dt)
     end
     local mats=self.evolution.materials
     hud_text(self,"material_label","C "..mats.cinder.."  F "..mats.frost.."  S "..mats.storm.."  P "..mats.prism)
-    if self.last_drop then gui.set_text(self.status_label,"+"..self.last_drop.xp.." XP  "..(self.last_drop.item and self.last_drop.item.name or "геноматериалы")) end
+    if self.last_drop then hud_text(self,"status_label","+"..self.last_drop.xp.." XP  "..(self.last_drop.item and self.last_drop.item.name or "геноматериалы")) end
     if self.contracts and self.contracts[1] then hud_text(self,"contract_button","[ КОНТРАКТЫ "..tostring(self.contracts.progress[self.contracts[1].id] or 0).."/"..tostring((function() for _,n in pairs(self.contracts[1].goal) do return n end end)()).." ]") end
     if self.player_hp<=0 and not self.run_saved then
         save_profile.record_run(self.profile,self.run_elapsed,self.route_index,{bosses=self.run_bosses or 0})
-        gui.set_text(self.title,"DEFEATED  /  TAP TO RESTART")
+        hud_text(self,"title","DEFEATED  /  TAP TO RESTART")
         persist_profile(self)
         self.run_saved=true
     end
@@ -1202,7 +1215,7 @@ function on_input(self,action_id,action)
                 else self.last_evolution="Недостаточно материалов" end
             end
             persist_profile(self)
-            gui.set_text(self.status_label,self.last_evolution)
+            hud_text(self,"status_label",self.last_evolution)
             return true
         end
         if self.route_choice_open then
@@ -1263,7 +1276,7 @@ function on_input(self,action_id,action)
             for i,id in ipairs(unlocked) do if id==self.run_difficulty then index=i end end
             self.run_difficulty=unlocked[index%#unlocked+1];self.profile.meta.selected_difficulty=self.run_difficulty
             self.route.endless=self.run_difficulty=="endless";self.difficulty_scale=run_modes.scale(self.run_difficulty,self.route_index-1)
-            gui.set_text(self.difficulty_label,"СЛОЖНОСТЬ: "..run_modes.get(self.run_difficulty).name);persist_profile(self);return true
+            hud_text(self,"difficulty_label","СЛОЖНОСТЬ: "..run_modes.get(self.run_difficulty).name);persist_profile(self);return true
         end
         if ui_runtime.hit(self.hud_layout.quest_button,action.x,action.y) then open_quest_npc(self,self.quests.active or "archivist");return true end
         if ui_runtime.hit(self.hud_layout.contract_button,action.x,action.y) then open_contracts(self);return true end
@@ -1282,19 +1295,19 @@ function on_input(self,action_id,action)
             end
             return true
         end
-        if action.y<130 then
-            local x=action.x
+        local hud_action=ui_runtime.action(self.hud_layout,action.x,action.y)
+        if hud_action then
             local recipes=evolution.recipe_list()
-            if x<self.w*0.25 then
+            if hud_action==1 then
                 self.recipe_index=self.recipe_index%#recipes+1
                 self.last_evolution="Рецепт: "..recipes[self.recipe_index].name
-            elseif x<self.w*0.5 then
+            elseif hud_action==2 then
                 local recipe=recipes[self.recipe_index]
                 local ok=evolution.craft(self.evolution,recipe.id)
                 if ok then quest_system.record(self.quests,"genes",1) end
                 self.last_evolution=ok and ("Создан ген: "..recipe.name) or "Недостаточно геноматериалов"
                 persist_profile(self)
-            elseif x<self.w*0.75 then
+            elseif hud_action==3 then
                 local recipes=evolution.crossbreed_recipes()
                 local crafted=false
                 for _,recipe in ipairs(recipes) do
@@ -1317,7 +1330,7 @@ function on_input(self,action_id,action)
             for gene,count in pairs(self.evolution.genes) do owned[gene]=count>0 end
             evolution.activate_synergies(self.evolution,owned)
             persist_profile(self)
-            gui.set_text(self.evolution_label,self.last_evolution or "RECIPE | CRAFT | CROSS | EVOLVE")
+            hud_text(self,"evolution_label",self.last_evolution or "RECIPE | CRAFT | CROSS | EVOLVE")
             return true
         end
         self.target=v(action.x-self.center.x,action.y-self.center.y)
