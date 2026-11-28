@@ -41,6 +41,6 @@ jobs:
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
       - name: Получение Bob
-        run: curl -fL https://github.com/defold/defold/releases/latest/download/bob.jar -o bob.jar
+        run: curl -fL https://github.com/defold/defold/releases/download/1.14.1/bob.jar -o bob.jar
       - name: Проверка компиляции Android ARM64 (без публикации APK)
         run: java -jar bob.jar --platform arm64-android --archive resolve build
