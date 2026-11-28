@@ -970,9 +970,41 @@ function init(self)
     for _ in pairs(gui.__arcane_live_nodes or {}) do live_nodes=live_nodes+1 end
     print(string.format("[ARCANE_BOOT] init_ok tiles=%d nodes=%d",#self.tiles,live_nodes))
 end
+local function clear_run_visuals(self)
+    -- Останавливаем забег без замороженных боевых эффектов под экраном поражения.
+    for _,projectile in ipairs(self.projectiles or {}) do
+        if projectile.node then gui.delete_node(projectile.node) end
+        if projectile.halo then gui.delete_node(projectile.halo) end
+    end
+    self.projectiles={}
+    for _,particle in ipairs(self.particles or {}) do
+        if particle.node then gui.delete_node(particle.node) end
+    end
+    self.particles={}
+    for _,pickup in ipairs(self.pickups or {}) do
+        if pickup.node then gui.delete_node(pickup.node) end
+        if pickup.core then gui.delete_node(pickup.core) end
+    end
+    self.pickups={}
+    for _,enemy in ipairs(self.enemies or {}) do
+        for _,node in ipairs({enemy.node,enemy.hp_bg,enemy.hp_bar,enemy.telegraph_node,enemy.telegraph_node_b,enemy.label,enemy.visual_aura}) do
+            if node then gui.set_enabled(node,false) end
+        end
+        for _,part in ipairs(enemy.visual_pixels or {}) do
+            if part.node then gui.set_enabled(part.node,false) end
+        end
+        for _,part in ipairs(enemy.visual_orbits or {}) do
+            if part.node then gui.set_enabled(part.node,false) end
+        end
+        enemy.telegraph=nil
+    end
+    self.moving=false
+    self.boss_alive=false
+end
 local function finish_run(self)
     if self.run_saved then return end
     self.run_saved=true
+    clear_run_visuals(self)
     save_profile.record_run(self.profile,self.run_elapsed,self.route_index,{bosses=self.run_bosses or 0})
     persist_profile(self)
     self.route_choice_open=false
