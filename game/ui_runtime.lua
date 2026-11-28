@@ -35,6 +35,13 @@ function M.layout(w,h)
  row("material_label",158,18,width)
  return r
 end
+function M.estimate_text_metrics(value,font_size)
+ local text=tostring(value or "")
+ local _,continuations=text:gsub("[\\128-\\191]","")
+ local characters=#text-continuations
+ local size=tonumber(font_size) or 18
+ return {width=characters*size*0.56,height=size*1.2,characters=characters}
+end
 function M.fit(r,width,height)
  return math.min(1,(r.w-8)/math.max(1,width),(r.h-2)/math.max(1,height))
 end

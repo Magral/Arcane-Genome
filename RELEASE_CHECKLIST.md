@@ -217,3 +217,5 @@ APK, предварительные сборки и релизы не публи
 - При повторной проверке GUI dependency default font присутствует в `arena.gui`, но `gui.get_font_resource(gui.get_font(node))` всё ещё возвращал `<unknown>` для динамических text nodes. Используем прямой hash явно подключённого `/builtins/fonts/default.font` для `resource.get_text_metrics`; зависимость теперь явно присутствует в GUI и доступна движку.
 
 - Причина оставшейся ошибки fontc: динамические `gui.new_text_node(position, text)` не назначали font id явно. Добавлен wrapper, который каждому runtime text node задаёт `hash('default')`; font `default` уже явно зарегистрирован в arena.gui. Метрики получают реальный resource через gui.get_font_resource и resource.get_text_metrics.
+
+- Добавлен безопасный fallback оценки текста HUD: если движок не предоставляет метрики для runtime text node, ширина оценивается по количеству UTF-8 codepoints и высоте шрифта. Это не блокирует init; точные метрики используются, когда ресурс доступен. Lua-тесты проверяют ASCII и кириллицу.
