@@ -41,4 +41,17 @@ assert(#bad.evolution.items==1 and bad.evolution.items[1].level==1)
 local failed={save=function() error("disk full") end}
 local ok=save.store(fresh,failed)
 assert(not ok,"Save failure must be reported without crashing")
-print("OK: profile round-trip, validation, corruption guards and storage failures")
+
+-- Non-finite and malformed run inputs must never poison persistent progression.
+local edge=save.defaults()
+local qualifies,earned=save.record_run(edge,0/0,math.huge,{bosses=math.huge})
+assert(not qualifies and earned==0)
+assert(edge.meta.best_run_seconds==0 and edge.meta.deepest_room==1)
+assert(edge.meta.legacy.runs==1 and edge.meta.legacy.points==0)
+assert(save.award_meta_xp(edge,0/0)==0 and edge.meta.total_xp==0)
+assert(save.award_meta_xp(edge,math.huge)==0 and edge.meta.total_xp==0)
+local negative=save.defaults()
+save.record_run(negative,-500,-20,{bosses=-3})
+assert(negative.meta.best_run_seconds==0 and negative.meta.deepest_room==1)
+assert(negative.meta.legacy.points==0)
+print("OK: profile round-trip, validation, corruption guards, non-finite progression inputs and storage failures")

@@ -13,6 +13,11 @@ end
 local function defaults()
  return {version=M.VERSION,meta={total_runs=0,total_kills=0,total_xp=0,best_level=1,total_run_seconds=0,best_run_seconds=0,long_runs=0,deepest_room=1,lab_points=0,research={power=0,vitality=0,fortune=0},legacy=legacy.defaults(),boss_kills=0,biomes_seen={}},quests={active=nil,branch=nil,stage=0,progress={},completed={},claimed={}},contracts={claimed={},progress={}},difficulty="normal",evolution={materials={cinder=0,frost=0,storm=0,prism=0},genes={},synergies={},branches={},items={},crafted=0},unlocked={}}
 end
+local function safe_integer(value,fallback,maximum)
+ local n=tonumber(value)
+ if not n or n~=n or n==math.huge or n==-math.huge then return fallback end
+ return math.max(0,math.min(maximum,math.floor(n)))
+end
 local function valid_number(v,lo,hi)
  return type(v)=="number" and v==v and v>=lo and v<=hi
 end
@@ -99,19 +104,27 @@ function M.store(profile,storage)
  return true
 end
 function M.record_run(profile,seconds,deepest_room,summary)
- local duration=math.max(0,math.floor(seconds or 0))
+ profile=type(profile)=="table" and profile or defaults()
+ profile.meta=type(profile.meta)=="table" and profile.meta or defaults().meta
+ local duration=safe_integer(seconds,0,1000000000)
+ local depth=math.max(1,safe_integer(deepest_room,1,1000000000))
  profile.meta.best_run_seconds=math.max(profile.meta.best_run_seconds or 0,duration)
- profile.meta.deepest_room=math.max(profile.meta.deepest_room or 1,math.max(1,math.floor(deepest_room or 1)))
+ profile.meta.deepest_room=math.max(profile.meta.deepest_room or 1,depth)
  if duration>=1800 then profile.meta.long_runs=(profile.meta.long_runs or 0)+1 end
- local earned=legacy.complete(profile.meta,{seconds=duration,bosses=summary and summary.bosses or 0})
+ local bosses=safe_integer(type(summary)=="table" and summary.bosses or 0,0,1000000)
+ local earned=legacy.complete(profile.meta,{seconds=duration,bosses=bosses})
  return duration>=1800,earned
 end
 function M.award_meta_xp(profile,amount)
+ profile=type(profile)=="table" and profile or defaults()
+ profile.meta=type(profile.meta)=="table" and profile.meta or defaults().meta
  local meta=profile.meta
- local old_points=math.floor(meta.total_xp/100)
- meta.total_xp=meta.total_xp+math.max(0,math.floor(amount or 0))
+ local safe_amount=safe_integer(amount,0,1000000000)
+ local total=safe_integer(meta.total_xp,0,1000000000000)
+ local old_points=math.floor(total/100)
+ meta.total_xp=math.min(1000000000000,total+safe_amount)
  local new_points=math.floor(meta.total_xp/100)
- meta.lab_points=meta.lab_points+(new_points-old_points)
+ meta.lab_points=safe_integer(meta.lab_points,0,1000000000)+(new_points-old_points)
  return new_points-old_points
 end
 function M.copy(value) return copy(value) end
