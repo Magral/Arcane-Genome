@@ -20,7 +20,15 @@ local legacy_system = require "game.legacy"
 local particle_motion = require "game.particle_motion"
 local ui_runtime = require "game.ui_runtime"
 local run_lifecycle = require "game.run_lifecycle"
+local pause_screen = require "game.pause_screen"
 local arena_tiles = require "game.arena_tiles"
+local function set_pause_screen(self,visible)
+    self.pause_open=visible
+    for _,node in ipairs(self.pause_nodes or {}) do gui.set_enabled(node,visible) end
+    if self.pause_toggle_bg then gui.set_enabled(self.pause_toggle_bg,not visible and not self.run_saved) end
+    if self.pause_toggle_label then gui.set_enabled(self.pause_toggle_label,not visible and not self.run_saved) end
+end
+
 local function fit_hud(self,key)
     local r=self.hud_layout and self.hud_layout[key]
     if not r then return end
@@ -970,6 +978,32 @@ local function init_impl(self)
     set_lab_visible(self,false)
     refresh_lab(self)
     persist_profile(self)
+    self.pause_layout=pause_screen.layout(w,h)
+    local toggle=self.pause_layout.toggle
+    self.pause_toggle_bg=box(v(toggle.x,toggle.y),v(toggle.w-4,toggle.h-4),c(0.12,0.2,0.31,0.98))
+    self.pause_toggle_label=gui.new_text_node(v(toggle.x,toggle.y),"ПАУЗА")
+    gui.set_color(self.pause_toggle_label,c(0.88,0.94,1))
+    gui.set_scale(self.pause_toggle_label,vmath.vector3(0.62,0.62,1))
+    gui.move_below(self.pause_toggle_bg,self.pause_toggle_label)
+    local panel=self.pause_layout.panel
+    self.pause_dim=box(v(w*0.5,h*0.5),v(w,h),c(0.005,0.012,0.03,0.78))
+    self.pause_panel=box(v(panel.x,panel.y),v(panel.w,panel.h),c(0.035,0.055,0.105,0.99))
+    local title=self.pause_layout.title
+    self.pause_title=gui.new_text_node(v(title.x,title.y),"ИГРА ПРИОСТАНОВЛЕНА")
+    gui.set_color(self.pause_title,c(0.78,0.88,1))
+    gui.set_scale(self.pause_title,vmath.vector3(0.72,0.72,1))
+    local hint=self.pause_layout.hint
+    self.pause_hint=gui.new_text_node(v(hint.x,hint.y),"Время, перемещение и атаки остановлены")
+    gui.set_color(self.pause_hint,c(0.64,0.73,0.86))
+    gui.set_scale(self.pause_hint,vmath.vector3(0.56,0.56,1))
+    local resume=self.pause_layout.resume
+    self.pause_resume_bg=box(v(resume.x,resume.y),v(resume.w-4,resume.h-4),c(0.12,0.34,0.42,1))
+    self.pause_resume_label=gui.new_text_node(v(resume.x,resume.y),"ПРОДОЛЖИТЬ")
+    gui.set_color(self.pause_resume_label,c(0.92,1,1))
+    gui.set_scale(self.pause_resume_label,vmath.vector3(0.68,0.68,1))
+    gui.move_below(self.pause_resume_bg,self.pause_resume_label)
+    self.pause_nodes={self.pause_dim,self.pause_panel,self.pause_title,self.pause_hint,self.pause_resume_bg,self.pause_resume_label}
+    set_pause_screen(self,false)
 end
 function init(self)
     print("[ARCANE_BOOT] init_begin")
@@ -991,6 +1025,7 @@ end
 local function finish_run(self)
     if self.run_saved then return end
     self.run_saved=true
+    set_pause_screen(self,false)
     run_lifecycle.clear_visuals(self,gui)
     save_profile.record_run(self.profile,self.run_elapsed,self.route_index,{bosses=self.run_bosses or 0})
     persist_profile(self)
@@ -1014,6 +1049,7 @@ local function finish_run(self)
 end
 local function update_impl(self,dt)
     if self.run_saved then return end
+    if self.pause_open then return end
     if self.player_hp<=0 then finish_run(self);return end
     local fps,worst=ui_runtime.frame(self.perf,dt)
     if fps and sys.get_config and sys.get_config("arcane.diagnostics","0")=="1" then
@@ -1282,6 +1318,14 @@ function on_input(self,action_id,action)
         return true
     end
     if action_id==hash("touch") and action.pressed then
+        if self.pause_open then
+            if pause_screen.hit(self.pause_layout.resume,action.x,action.y) then set_pause_screen(self,false) end
+            return true
+        end
+        if pause_screen.hit(self.pause_layout.toggle,action.x,action.y) then
+            set_pause_screen(self,true)
+            return true
+        end
         if self.service_open then
             local choice=ui_runtime.column(action.x,self.w,3)
             if choice==3 then
