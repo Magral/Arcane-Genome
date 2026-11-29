@@ -128,7 +128,7 @@ adb shell "if test -f '$dir/arcane_ci_error'; then cat '$dir/arcane_ci_error'; e
 tap_gui 360 563
 sleep 1
 # Open the character screen using the HUD touch target and verify that simulation pauses.
-tap_gui 445 1098
+tap_gui 417 1104
 sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 case "$ui_status" in profile_character\ *) ;; *) echo "Character HUD button did not open its screen: $ui_status" >&2; exit 1;; esac
@@ -139,15 +139,12 @@ if adb shell "test -f '$dir/arcane_ci_stored'"; then
   exit 1
 fi
 tap_gui 636 980
-sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 case "$ui_status" in profile_closed\ *) ;; *) echo "Character screen close touch failed: $ui_status" >&2; exit 1;; esac
 
-# Clear a possible level-up card before testing the inventory button.
-tap_gui 360 563
-sleep 1
+# Open inventory immediately after closing character so a new level-up modal cannot intercept the touch.
 # Open the inventory screen, check its touch dispatch, and confirm its modal pauses simulation.
-tap_gui 616 1098
+tap_gui 531 1104
 sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 case "$ui_status" in profile_inventory\ *) ;; *) echo "Inventory HUD button did not open its screen: $ui_status" >&2; exit 1;; esac
