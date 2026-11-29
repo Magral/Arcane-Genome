@@ -46,7 +46,7 @@ local function show_upgrade_choices(self)
         local label=self.choice_labels[i]
         if choice then
             gui.set_position(label,vmath.vector3(layout.cards[i].x,layout.cards[i].y,0))
-            gui.set_text(label,choice_screen.wrap(choice.name.."\\n"..choice.description,20,8))
+            gui.set_text(label,choice_screen.wrap(choice.name.."\n"..choice.description,20,8))
             gui.set_enabled(label,true)
             gui.set_enabled(self.choice_card_nodes[i],true)
         else
