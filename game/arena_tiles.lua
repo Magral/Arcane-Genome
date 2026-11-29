@@ -8,7 +8,7 @@ function M.floor_tint(x,y)
     return FLOOR_TINTS[index+1]
 end
 function M.visible(width,height,tile)
-    local margin=tile*0.7072
+    local margin=tile*0.8
     local span=math.ceil(0.5*((width*0.5+margin)/(tile*0.5)+(height*0.5+margin)/(tile*0.25)))
     local out={}
     for y=-span,span do

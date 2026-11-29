@@ -11,7 +11,7 @@ for _,case in ipairs(cases) do
         seen[key]=true
         local sx=case[1]*0.5+(cell.x-cell.y)*50
         local sy=case[2]*0.5+(cell.x+cell.y)*25
-        assert(sx>=-71 and sx<=case[1]+71 and sy>=-71 and sy<=case[2]+71,"tile outside visibility margin")
+        assert(sx>=-81 and sx<=case[1]+81 and sy>=-81 and sy<=case[2]+81,"tile outside visibility margin")
     end
 end
 assert(tiles.floor_frame("verdant")=="floor_verdant")

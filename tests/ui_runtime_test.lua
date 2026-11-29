@@ -37,7 +37,7 @@ for _,s in ipairs({{720,1280},{720,1440},{720,1600},{720,1760},{1080,2400}}) do
  end
  assert(ui.action(l,s[1]/2,74)==nil)
  assert(ui.fit(l.progress_label,1000,40)<1)
- assert(ui.fit(l.progress_label,10,10)==1)
+ assert(ui.fit(l.progress_label,10,10)==0.42)
 end
 
 for _,s in ipairs({{720,1280},{720,1440},{720,1600},{720,1760},{1080,2400}}) do
@@ -53,8 +53,20 @@ for _,s in ipairs({{720,1280},{720,1440},{720,1600},{720,1760},{1080,2400}}) do
  end
  assert(ui.button_at(l,0,0)==nil)
 end
+local labels={quest_button="ЗАДАНИЯ",contract_button="КОНТРАКТЫ",lab_button="ЛАБОРАТОРИЯ",character_button="ПЕРСОНАЖ",inventory_button="ИНВЕНТАРЬ",difficulty_label="СЛОЖНОСТЬ: ОБЫЧНАЯ"}
+for _,size in ipairs({{720,1280},{720,1600},{1080,2400}}) do
+ local layout=ui.layout(size[1],size[2])
+ for key,label in pairs(labels) do
+  local r=layout[key]
+  local metrics=ui.estimate_text_metrics(label,40)
+  local scale=ui.fit(r,metrics.width,metrics.height)
+  assert(metrics.width*scale<=r.w-8+0.01,key..": fitted text width")
+  assert(metrics.height*scale<=r.h-2+0.01,key..": fitted text height")
+ end
+end
+print("Adaptive HUD labels remain inside mobile buttons")
 local ascii=ui.estimate_text_metrics("ARCANE",18)
 assert(ascii.characters==6 and ascii.width>0 and ascii.height>0)
 local cyrillic=ui.estimate_text_metrics("Мутация",18)
-assert(cyrillic.characters==7 and cyrillic.width==7*18*0.56)
+assert(cyrillic.characters==7 and cyrillic.width==7*18*0.72)
 print("HUD text metric fallback passed")

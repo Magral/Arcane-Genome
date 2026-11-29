@@ -53,10 +53,11 @@ function M.estimate_text_metrics(value,font_size)
   if byte<128 or byte>=192 then characters=characters+1 end
  end
  local size=tonumber(font_size) or 18
- return {width=characters*size*0.56,height=size*1.2,characters=characters}
+ return {width=characters*size*0.72,height=size*1.2,characters=characters}
 end
 function M.fit(r,width,height)
- return math.min(1,(r.w-8)/math.max(1,width),(r.h-2)/math.max(1,height))
+ local cap=r.h>=40 and 0.58 or 0.42
+ return math.min(cap,(r.w-8)/math.max(1,width),(r.h-2)/math.max(1,height))
 end
 function M.action(layout,x,y)
  for i,key in ipairs({"recipe_button","craft_button","cross_button","evolve_button"}) do
