@@ -78,6 +78,7 @@ local function show_route_choices(self)
 end
 local function hide_choice_modal(self)
     set_choice_modal(self,nil)
+    for _,node in ipairs(self.choice_card_nodes or {}) do gui.set_enabled(node,false) end
     for _,node in ipairs(self.route_choice_labels or {}) do gui.set_enabled(node,false) end
     for _,node in ipairs(self.choice_labels or {}) do gui.set_enabled(node,false) end
 end
@@ -1151,6 +1152,13 @@ local function init_impl(self)
     gui.move_below(self.pause_resume_bg,self.pause_resume_label)
     self.pause_nodes={self.pause_dim,self.pause_panel,self.pause_title,self.pause_hint,self.pause_resume_bg,self.pause_resume_label}
     set_pause_screen(self,false)
+    -- Поднимаем модальное окно поверх созданных ранее узлов HUD и экранов.
+    gui.move_above(self.choice_modal_dim,self.pause_resume_label)
+    gui.move_above(self.choice_title,self.choice_modal_dim)
+    for i=1,3 do
+        gui.move_above(self.choice_card_nodes[i],self.choice_title)
+        gui.move_above(self.choice_labels[i],self.choice_card_nodes[i])
+    end
 end
 function init(self)
     print("[ARCANE_BOOT] init_begin")
