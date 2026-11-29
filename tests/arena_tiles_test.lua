@@ -20,6 +20,7 @@ assert(tiles.floor_frame("glacial")=="floor_glacial")
 assert(tiles.floor_frame("storm")=="floor_storm")
 assert(tiles.floor_frame("unknown")=="floor_verdant")
 local tint_values={}
+local mirror_values={}
 for y=-8,8 do
     for x=-8,8 do
         local tint=tiles.floor_tint(x,y)
@@ -29,9 +30,15 @@ for y=-8,8 do
         local rotation=tiles.floor_rotation(x,y)
         assert(rotation==0 or rotation==180,"floor rotation is invalid")
         assert(rotation==tiles.floor_rotation(x,y),"floor rotation is not deterministic")
+        local mirror=tiles.floor_mirror(x,y)
+        assert(mirror>=0 and mirror<=3 and mirror%1==0,"floor mirror is invalid")
+        assert(mirror==tiles.floor_mirror(x,y),"floor mirror is not deterministic")
+        mirror_values[mirror]=true
     end
 end
 local unique=0;for _ in pairs(tint_values) do unique=unique+1 end
 assert(unique>=6,"floor tint variation is too subtle")
+local mirror_unique=0;for _ in pairs(mirror_values) do mirror_unique=mirror_unique+1 end
+assert(mirror_unique==4,"all mirrored floor tile orientations must be used")
 print("Biomic floor atlas selection and tint tests passed")
 print("arena tile budget tests passed")

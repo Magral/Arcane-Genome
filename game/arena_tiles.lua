@@ -12,6 +12,11 @@ function M.floor_rotation(x,y)
     local ix,iy=math.floor(x),math.floor(y)
     return ((ix*7+iy*11+ix*iy*3)%2)*180
 end
+-- Зеркальные варианты плитки ломают повторяющийся рисунок, сохраняя швы ромба.
+function M.floor_mirror(x,y)
+    local ix,iy=math.floor(x),math.floor(y)
+    return (ix*5+iy*3+ix*iy*7)%4
+end
 function M.visible(width,height,tile)
     local margin=tile*0.8
     local span=math.ceil(0.5*((width*0.5+margin)/(tile*0.5)+(height*0.5+margin)/(tile*0.25)))

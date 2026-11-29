@@ -218,6 +218,10 @@ local function make_arena(self)
         gui.set_texture(n,"environment")
         gui.play_flipbook(n,hash(frame))
         gui.set_rotation(n,vmath.quat_rotation_z(math.rad(arena_tiles.floor_rotation(x,y))))
+        local mirror=arena_tiles.floor_mirror(x,y)
+        local sx=(mirror==1 or mirror==3) and -1 or 1
+        local sy=(mirror==2 or mirror==3) and -1 or 1
+        gui.set_scale(n,v(sx,sy,1))
         gui.set_color(n,c(tint,tint,tint))
         self.tiles[#self.tiles+1]={node=n,x=x,y=y,frame=frame}
     end
