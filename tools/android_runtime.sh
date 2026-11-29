@@ -153,6 +153,7 @@ if adb shell "test -f '$dir/arcane_ci_stored'"; then
   exit 1
 fi
 tap_gui 636 980
+sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 case "$ui_status" in profile_closed\ *) ;; *) echo "Character screen close touch failed: $ui_status" >&2; exit 1;; esac
 
