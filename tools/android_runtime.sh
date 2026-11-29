@@ -28,7 +28,7 @@ profile=$(adb shell "find /data/user/0/$pkg -type f -name arcane_genome_profile"
 test -n "$profile"
 dir=$(dirname "$profile")
 adb shell "touch '$dir/arcane_ci_probe'"
-adb shell "rm -f '$dir/arcane_ci_error' '$dir/arcane_ci_update' '$dir/arcane_ci_stored' '$dir/arcane_ci_loaded' '$dir/arcane_ci_ui' '$dir/arcane_ci_choice'"
+adb shell "rm -f '$dir/arcane_ci_error' '$dir/arcane_ci_update' '$dir/arcane_ci_stored' '$dir/arcane_ci_loaded' '$dir/arcane_ci_ui' '$dir/arcane_ci_choice' '$dir/arcane_ci_touch' '$dir/arcane_ci_bounds'"
 adb logcat -c
 adb shell monkey -p "$pkg" 1
 sleep 5
@@ -51,7 +51,7 @@ if [[ ! "$ui_status" =~ ^pause_open ]]; then
   sleep 1
   ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 fi
-case "$ui_status" in pause_open\ *) ;; *) adb exec-out screencap -p > runtime-evidence/pause-touch-failed.png; echo "Pause HUD button did not open its screen: $ui_status" >&2; exit 1;; esac
+case "$ui_status" in pause_open\ *) ;; *) adb shell "cat '$dir/arcane_ci_bounds' 2>/dev/null || true" | tee runtime-evidence/pause-bounds.txt; adb shell "cat '$dir/arcane_ci_touch' 2>/dev/null || true" | tee runtime-evidence/pause-touch-input.txt; adb exec-out screencap -p > runtime-evidence/pause-touch-failed.png; echo "Pause HUD button did not open its screen: $ui_status" >&2; exit 1;; esac
 adb shell "rm -f '$dir/arcane_ci_stored'"
 sleep 12
 if adb shell "test -f '$dir/arcane_ci_stored'"; then
