@@ -157,6 +157,7 @@ local function make_arena(self)
         local wx,wy=x*TILE,y*TILE
         local sx=self.center.x+(wx-wy)*0.5-self.world.x*0.5
         local sy=self.center.y+(wx+wy)*0.25-self.world.y*0.25
+        local palette=self.biome_data
         local frame=arena_tiles.floor_frame(palette.id)
         local tint=arena_tiles.floor_tint(x,y)
         local n=gui.new_box_node(v(sx,sy),v(TILE*1.04,TILE*0.55))
