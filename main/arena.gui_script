@@ -45,7 +45,7 @@ local function show_upgrade_choices(self)
         local choice=choices[i]
         local label=self.choice_labels[i]
         if choice then
-            gui.set_position(label,v(layout.cards[i].x,layout.cards[i].y))
+            gui.set_position(label,vmath.vector3(layout.cards[i].x,layout.cards[i].y,0))
             gui.set_text(label,choice_screen.wrap(choice.name.."\\n"..choice.description,20,8))
             gui.set_enabled(label,true)
             gui.set_enabled(self.choice_card_nodes[i],true)
@@ -65,7 +65,7 @@ local function show_route_choices(self)
         local label=self.route_choice_labels[i]
         local name=ids[i] and (names[ids[i]] or ids[i]) or nil
         if name then
-            gui.set_position(label,v(layout.cards[i].x,layout.cards[i].y))
+            gui.set_position(label,vmath.vector3(layout.cards[i].x,layout.cards[i].y,0))
             gui.set_text(label,choice_screen.wrap(name,18,5))
             gui.set_enabled(label,true)
             gui.set_enabled(self.choice_card_nodes[i],true)
