@@ -50,6 +50,14 @@ PY
 )
   adb shell input tap "$tx" "$ty"
 }
+clear_level_up_choice() {
+  for attempt in $(seq 1 4); do
+    adb shell "rm -f '$dir/arcane_ci_choice'"
+    tap_gui 360 563
+    sleep 0.4
+    if ! adb shell "test -f '$dir/arcane_ci_choice'"; then break; fi
+  done
+}
 # Android displays an immersive-mode confirmation on fresh emulators.
 # Read the accessibility tree and tap the actual "Got it" button bounds.
 prompt_misses=0
@@ -131,9 +139,8 @@ done
 test "$progress_ready" = 1
 adb shell "if test -f '$dir/arcane_ci_error'; then cat '$dir/arcane_ci_error'; exit 1; fi"
 
-# Clear a possible level-up card before testing the HUD screen.
-tap_gui 360 563
-sleep 1
+# Dismiss any level-up modal before testing the HUD screen.
+clear_level_up_choice
 # Open the character screen using the HUD touch target and verify that simulation pauses.
 tap_gui 417 1104
 sleep 1
