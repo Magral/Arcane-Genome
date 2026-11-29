@@ -87,7 +87,7 @@ adb shell "if test -f '$dir/arcane_ci_error'; then cat '$dir/arcane_ci_error'; e
 adb shell input tap "$((sw/2))" "$((sh*56/100))"
 sleep 1
 # Open the character screen using the HUD touch target and verify that simulation pauses.
-adb shell input tap "$((sw*62/100))" "$((sh*14/100))"
+adb shell input tap "$((sw*62/100))" "$((sh*11/100))"
 sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 case "$ui_status" in profile_character\ *) ;; *) echo "Character HUD button did not open its screen: $ui_status" >&2; exit 1;; esac
@@ -97,7 +97,7 @@ if adb shell "test -f '$dir/arcane_ci_stored'"; then
   echo "Simulation advanced while character screen was open" >&2
   exit 1
 fi
-adb shell input tap "$((sw*88/100))" "$((sh*23/100))"
+adb shell input tap "$((sw*88/100))" "$((sh*29/100))"
 sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 case "$ui_status" in profile_closed\ *) ;; *) echo "Character screen close touch failed: $ui_status" >&2; exit 1;; esac
@@ -106,7 +106,7 @@ case "$ui_status" in profile_closed\ *) ;; *) echo "Character screen close touch
 adb shell input tap "$((sw/2))" "$((sh*56/100))"
 sleep 1
 # Open the inventory screen, check its touch dispatch, and confirm its modal pauses simulation.
-adb shell input tap "$((sw*74/100))" "$((sh*14/100))"
+adb shell input tap "$((sw*74/100))" "$((sh*11/100))"
 sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 case "$ui_status" in profile_inventory\ *) ;; *) echo "Inventory HUD button did not open its screen: $ui_status" >&2; exit 1;; esac
@@ -116,7 +116,7 @@ if adb shell "test -f '$dir/arcane_ci_stored'"; then
   echo "Simulation advanced while inventory screen was open" >&2
   exit 1
 fi
-adb shell input tap "$((sw*88/100))" "$((sh*23/100))"
+adb shell input tap "$((sw*88/100))" "$((sh*29/100))"
 sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 case "$ui_status" in profile_closed\ *) ;; *) echo "Inventory screen close touch failed: $ui_status" >&2; exit 1;; esac
