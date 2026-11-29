@@ -7,15 +7,39 @@ new=$(find runtime-apk -name '*.apk' -print -quit)
 trap 'adb logcat -d > runtime-evidence/logcat-all.txt || true' EXIT
 adb shell getprop ro.product.cpu.abilist | tee runtime-evidence/abis.txt
 signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+if [[ "${ARCANE_TEST_SIGNING:-0}" == 1 ]]; then
+  # PRs use a one-run key to exercise Android's upgrade path without release credentials.
+  key_dir=$(mktemp -d)
+  trap 'rm -rf "$key_dir"; adb logcat -d > runtime-evidence/logcat-all.txt || true' EXIT
+  test_password=$(openssl rand -hex 24)
+  export ARCANE_TEST_KEY_PASSWORD="$test_password"
+  keytool -genkeypair -keystore "$key_dir/test.jks" -alias test -keyalg RSA -keysize 2048 \
+    -validity 2 -dname 'CN=Arcane Genome CI' \
+    -storepass:env ARCANE_TEST_KEY_PASSWORD -keypass:env ARCANE_TEST_KEY_PASSWORD
+  "$signer" sign --ks "$key_dir/test.jks" --ks-pass env:ARCANE_TEST_KEY_PASSWORD \
+    --out "$key_dir/previous.apk" "$old"
+  "$signer" sign --ks "$key_dir/test.jks" --ks-pass env:ARCANE_TEST_KEY_PASSWORD \
+    --out "$key_dir/current.apk" "$new"
+  old="$key_dir/previous.apk"
+  new="$key_dir/current.apk"
+  unset ARCANE_TEST_KEY_PASSWORD test_password
+  echo 'PR migration with a temporary test certificate' | tee runtime-evidence/signing-mode.txt
+fi
 "$signer" verify --print-certs "$old" | tee runtime-evidence/old-signature.txt
 "$signer" verify --print-certs "$new" | tee runtime-evidence/new-signature.txt
-grep -F "2129a333550559f1b89169fbd301f66434c31617e514231af4bb4336c2fa944e" runtime-evidence/new-signature.txt
+if [[ "${ARCANE_TEST_SIGNING:-0}" != 1 ]]; then
+  grep -F "2129a333550559f1b89169fbd301f66434c31617e514231af4bb4336c2fa944e" runtime-evidence/new-signature.txt
+fi
 adb install "$old"
 adb shell monkey -p "$pkg" 1
 sleep 5
 adb shell am force-stop "$pkg"
-adb uninstall "$pkg"
-adb install "$new"
+if [[ "${ARCANE_TEST_SIGNING:-0}" == 1 ]]; then
+  adb install -r "$new"
+else
+  adb uninstall "$pkg"
+  adb install "$new"
+fi
 # Verify replacement install with the same signing identity.
 adb install -r "$new"
 # Enable the opt-in persistence probe using emulator-only root access.
