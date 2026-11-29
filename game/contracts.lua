@@ -70,6 +70,15 @@ function M.record(state,kind,amount)
   end
  end
 end
+function M.progress_text(state,c)
+ if type(c)~="table" or type(c.goal)~="table" then return "0/0" end
+ local key=next(c.goal)
+ local goal=finite_nonnegative(c.goal[key])
+ local raw=type(state)=="table" and type(state.progress)=="table" and state.progress[c.id] or 0
+ local value=type(raw)=="table" and raw[key] or raw
+ value=math.min(goal,math.floor(finite_nonnegative(value)))
+ return tostring(value).."/"..tostring(math.floor(goal))
+end
 function M.ready(state,c)
  if type(state)~="table" or type(c)~="table" or type(c.goal)~="table" then return false end
  local progress=state.progress and state.progress[c.id]

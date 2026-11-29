@@ -23,6 +23,7 @@ local run_lifecycle = require "game.run_lifecycle"
 local pause_screen = require "game.pause_screen"
 local profile_screens = require "game.profile_screens"
 local arena_tiles = require "game.arena_tiles"
+local choice_screen = require "game.choice_screen"
 local function set_pause_screen(self,visible)
     self.pause_open=visible
     for _,node in ipairs(self.pause_nodes or {}) do gui.set_enabled(node,visible) end
@@ -30,6 +31,56 @@ local function set_pause_screen(self,visible)
     if self.pause_toggle_label then gui.set_enabled(self.pause_toggle_label,not visible and not self.run_saved) end
 end
 
+local function set_choice_modal(self,kind)
+    self.choice_modal_open=kind~=nil
+    self.choice_modal_kind=kind
+    if self.choice_modal_dim then gui.set_enabled(self.choice_modal_dim,kind~=nil) end
+    if self.choice_title then gui.set_enabled(self.choice_title,kind~=nil) end
+end
+local function show_upgrade_choices(self)
+    local choices=self.progress.choices or {}
+    local layout=self.choice_screen_layout
+    gui.set_text(self.choice_title,"ВЫБЕРИТЕ УЛУЧШЕНИЕ")
+    for i=1,3 do
+        local choice=choices[i]
+        local label=self.choice_labels[i]
+        if choice then
+            gui.set_position(label,v(layout.cards[i].x,layout.cards[i].y))
+            gui.set_text(label,choice_screen.wrap(choice.name.."\\n"..choice.description,20,8))
+            gui.set_enabled(label,true)
+            gui.set_enabled(self.choice_card_nodes[i],true)
+        else
+            gui.set_enabled(label,false)
+            gui.set_enabled(self.choice_card_nodes[i],false)
+        end
+    end
+    set_choice_modal(self,"upgrade")
+end
+local function show_route_choices(self)
+    local layout=self.choice_screen_layout
+    local names={sanctuary="Святилище",nest="Гнездо",rift="Разлом",vault="Хранилище",genesis_sanctum="Святилище генезиса"}
+    local ids=(self.route_room and self.route_room.branches) or {}
+    gui.set_text(self.choice_title,"ВЫБЕРИТЕ СЛЕДУЮЩУЮ КОМНАТУ")
+    for i=1,3 do
+        local label=self.route_choice_labels[i]
+        local name=ids[i] and (names[ids[i]] or ids[i]) or nil
+        if name then
+            gui.set_position(label,v(layout.cards[i].x,layout.cards[i].y))
+            gui.set_text(label,choice_screen.wrap(name,18,5))
+            gui.set_enabled(label,true)
+            gui.set_enabled(self.choice_card_nodes[i],true)
+        else
+            gui.set_enabled(label,false)
+            gui.set_enabled(self.choice_card_nodes[i],false)
+        end
+    end
+    set_choice_modal(self,"route")
+end
+local function hide_choice_modal(self)
+    set_choice_modal(self,nil)
+    for _,node in ipairs(self.route_choice_labels or {}) do gui.set_enabled(node,false) end
+    for _,node in ipairs(self.choice_labels or {}) do gui.set_enabled(node,false) end
+end
 local function fit_hud(self,key)
     local r=self.hud_layout and self.hud_layout[key]
     if not r then return end
@@ -481,6 +532,7 @@ local function enter_route_room(self,choice)
     self.meta.biomes_seen[self.biome]=true
     self.meta.deepest_room=math.max(self.meta.deepest_room or 1,index)
     self.world=v(0,0);self.target=v(0,0);self.route_choice_open=false;self.npc_near=false
+    hide_choice_modal(self)
     for _,enemy in ipairs(self.enemies) do
         if enemy.kind~="boss" and enemy.alive then
             local ratio=enemy.max_hp>0 and enemy.hp/enemy.max_hp or 1
@@ -508,12 +560,7 @@ end
 local function open_route_choice(self)
     if self.route_choice_open or (self.route_index>=#self.route and self.run_difficulty~="endless") then return end
     self.route_choice_open=true
-    local current=self.route_room
-    local ids=current.branches
-    local names={sanctuary="Святилище",nest="Гнездо",rift="Разлом",vault="Хранилище",genesis_sanctum="Святилище генезиса"}
-    gui.set_text(self.route_choice_labels[1],"1. "..(names[ids[1]] or ids[1]))
-    gui.set_text(self.route_choice_labels[2],"2. "..(names[ids[2]] or ids[2]))
-    for _,node in ipairs(self.route_choice_labels) do gui.set_enabled(node,true) end
+    show_route_choices(self)
 end
 local function create_boss_visual(self,enemy)
     local model=boss_visual.model(enemy.mutation)
@@ -652,10 +699,8 @@ local function award_enemy(self,enemy)
     if enemy.kind=="elite" then contract_system.record(self.contracts,"elites",1) end
     if enemy.kind=="boss" then contract_system.record(self.contracts,"bosses",1);quest_system.record(self.quests,"bosses",1);self.run_bosses=(self.run_bosses or 0)+1 end
     if progression.add_xp(self.progress,drop.xp) then
-        for ci,choice in ipairs(progression.roll_choices(self.progress)) do
-            gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\n"..choice.description)
-            gui.set_enabled(self.choice_labels[ci],true)
-        end
+        progression.roll_choices(self.progress)
+        show_upgrade_choices(self)
     end
     self.last_drop=drop
     local pickup_pos=enemy.screen_pos or self.center
@@ -931,7 +976,8 @@ local function init_impl(self)
     gui.set_enabled(self.service_panel,false);gui.set_enabled(self.service_title,false);gui.set_enabled(self.service_actions,false)
     self.service_open=nil
     self.route_choice_labels={gui.new_text_node(v(w*0.27,h*0.38),""),gui.new_text_node(v(w*0.73,h*0.38),"")}
-    for _,node in ipairs(self.route_choice_labels) do gui.set_color(node,c(1,0.82,0.38));gui.set_scale(node,vmath.vector3(0.42,0.42,1));gui.set_enabled(node,false) end
+    self.route_choice_labels[3]=gui.new_text_node(v(w*0.5,h*0.38),"")
+    for _,node in ipairs(self.route_choice_labels) do gui.set_color(node,c(1,0.88,0.62));gui.set_scale(node,vmath.vector3(0.42,0.42,1));gui.set_enabled(node,false) end
     gui.set_color(self.biome_label,c(self.biome_data.accent[1],self.biome_data.accent[2],self.biome_data.accent[3]))
     gui.set_color(self.route_label,c(0.92,0.78,0.48))
     gui.set_color(self.element_label,c(0.55,0.72,1))
@@ -943,12 +989,27 @@ local function init_impl(self)
     self.progress_label=gui.new_text_node(v(w-300,24),"УР. 1  ОП. 0/10  ДНК 0")
     gui.set_pivot(self.progress_label,gui.PIVOT_W)
     gui.set_color(self.progress_label,c(0.75,0.85,1))
+    self.choice_screen_layout=choice_screen.layout(w,h)
+    self.choice_modal_dim=box(v(w*0.5,h*0.5),v(w,h),c(0.005,0.012,0.03,0.84))
+    self.choice_modal_title=gui.new_text_node(v(self.choice_screen_layout.title.x,self.choice_screen_layout.title.y),"")
+    gui.set_color(self.choice_modal_title,c(0.84,0.93,1))
+    gui.set_scale(self.choice_modal_title,vmath.vector3(0.62,0.62,1))
+    self.choice_card_nodes={}
     self.choice_labels={}
-    for i=1,3 do
-        self.choice_labels[i]=gui.new_text_node(v(w*(i-0.5)/3, h*0.25),"")
-        gui.set_color(self.choice_labels[i],c(0.95,0.85,0.55))
+    for i,rect in ipairs(self.choice_screen_layout.cards) do
+        self.choice_card_nodes[i]=box(v(rect.x,rect.y),v(rect.w,rect.h),c(0.045,0.09,0.15,0.99))
+        self.choice_labels[i]=gui.new_text_node(v(rect.x,rect.y),"")
+        gui.set_color(self.choice_labels[i],c(0.95,0.88,0.68))
+        gui.set_scale(self.choice_labels[i],vmath.vector3(0.42,0.42,1))
+        gui.set_enabled(self.choice_card_nodes[i],false)
         gui.set_enabled(self.choice_labels[i],false)
     end
+    self.choice_title=self.choice_modal_title
+    self.choice_modal_nodes={self.choice_modal_dim,self.choice_modal_title}
+    for i=1,3 do self.choice_modal_nodes[#self.choice_modal_nodes+1]=self.choice_card_nodes[i];self.choice_modal_nodes[#self.choice_modal_nodes+1]=self.choice_labels[i] end
+    gui.set_enabled(self.choice_modal_dim,false)
+    gui.set_enabled(self.choice_modal_title,false)
+    self.choice_modal_open=false
     self.status_label=gui.new_text_node(v(18,96),"")
     gui.set_pivot(self.status_label,gui.PIVOT_W)
     gui.set_color(self.status_label,c(0.75,0.85,1))
@@ -1120,9 +1181,7 @@ local function finish_run(self)
     self.service_open=nil
     self.progress.choices=nil
     set_lab_visible(self,false)
-    for _,nodes in ipairs({self.route_choice_labels,self.choice_labels}) do
-        for _,node in ipairs(nodes) do gui.set_enabled(node,false) end
-    end
+    hide_choice_modal(self)
     for _,node in ipairs({self.service_panel,self.service_title,self.service_actions}) do gui.set_enabled(node,false) end
     hud_text(self,"title","ПОРАЖЕНИЕ")
     local panel=box(v(self.w/2,self.h/2),v(self.w*0.9,180),c(0.035,0.045,0.09,1))
@@ -1138,6 +1197,7 @@ local function update_impl(self,dt)
     if self.run_saved then return end
     if self.pause_open then return end
     if self.profile_screen_open then return end
+    if self.choice_modal_open then return end
     if self.player_hp<=0 then finish_run(self);return end
     local fps,worst=ui_runtime.frame(self.perf,dt)
     if fps and sys.get_config and sys.get_config("arcane.diagnostics","0")=="1" then
@@ -1254,10 +1314,8 @@ local function update_impl(self,dt)
         gui.set_position(item.core,screen+v(0,2+math.sin(item.phase*4)*4))
         if math.sqrt(dx*dx+dy*dy)<28 then
             if progression.add_xp(self.progress,item.xp) then
-                for ci,choice in ipairs(progression.roll_choices(self.progress)) do
-                    gui.set_text(self.choice_labels[ci],ci..". "..choice.name.."\\n"..choice.description)
-                    gui.set_enabled(self.choice_labels[ci],true)
-                end
+                progression.roll_choices(self.progress)
+                show_upgrade_choices(self)
             end
             evolution.add_materials(self.evolution,item.materials)
             if item.item then evolution.add_item(self.evolution,item.item);contract_system.record(self.contracts,"relics",1);quest_system.record(self.quests,"relics",1);refresh_gene_health(self) end
@@ -1271,7 +1329,7 @@ local function update_impl(self,dt)
     local mats=self.evolution.materials
     hud_text(self,"material_label","ПЕПЕЛ "..mats.cinder.."  ЛЁД "..mats.frost.."  ГРОМ "..mats.storm.."  ПРИЗМА "..mats.prism)
     if self.last_drop then hud_text(self,"status_label","+"..self.last_drop.xp.." XP  "..(self.last_drop.item and self.last_drop.item.name or "геноматериалы")) end
-    if self.contracts and self.contracts[1] then hud_text(self,"contract_button","[ КОНТРАКТЫ "..tostring(self.contracts.progress[self.contracts[1].id] or 0).."/"..tostring((function() for _,n in pairs(self.contracts[1].goal) do return n end end)()).." ]") end
+    if self.contracts and self.contracts[1] then hud_text(self,"contract_button","[ КОНТРАКТЫ "..contract_system.progress_text(self.contracts,self.contracts[1]).." ]") end
     if self.player_hp<=0 then finish_run(self);return end
     local synergy_rate=1
     for _,synergy in ipairs(self.evolution.synergies) do synergy_rate=synergy_rate*(1+(synergy.rate or 0)) end
@@ -1425,6 +1483,24 @@ function on_input(self,action_id,action)
             elseif profile_action=="next" then self.inventory_page=self.inventory_page+1;refresh_profile_screen(self) end
             return true
         end
+        if self.choice_modal_open then
+            local count=self.choice_modal_kind=="route" and 2 or 3
+            local index=choice_screen.card_at(self.choice_screen_layout,action.x,action.y,count)
+            if index then
+                if self.choice_modal_kind=="route" then
+                    hide_choice_modal(self)
+                    enter_route_room(self,index)
+                else
+                    local player={hp=self.player_hp,max_hp=self.player_max_hp}
+                    if progression.choose(self.progress,index,player) then
+                        self.player_hp=player.hp
+                        self.player_max_hp=player.max_hp
+                        hide_choice_modal(self)
+                    end
+                end
+            end
+            return true
+        end
         if pause_screen.hit(self.pause_layout.toggle,action.x,action.y) then
             set_pause_screen(self,true)
             return true
@@ -1566,23 +1642,6 @@ function on_input(self,action_id,action)
         if hud_button=="lab_button" then
             set_lab_visible(self,true)
             refresh_lab(self)
-            return true
-        end
-        if self.route_choice_open then
-            if action.y>self.h*0.28 and action.y<self.h*0.5 then
-                enter_route_room(self,action.x<self.w*0.5 and 1 or 2)
-                return true
-            end
-            return true
-        end
-        if self.progress.choices then
-            local index=math.min(3,math.max(1,math.floor(action.x/(self.w/3))+1))
-            local player={hp=self.player_hp,max_hp=self.player_max_hp}
-            if progression.choose(self.progress,index,player) then
-                self.player_hp=player.hp
-                self.player_max_hp=player.max_hp
-                for i=1,3 do gui.set_text(self.choice_labels[i],"");gui.set_enabled(self.choice_labels[i],false) end
-            end
             return true
         end
         local hud_action=ui_runtime.action(self.hud_layout,action.x,action.y)
