@@ -200,6 +200,8 @@ jobs:
     needs: android-build
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      ARCANE_TEST_SIGNING: ${{ github.event_name == 'pull_request' && '1' || '0' }}
     permissions:
       contents: read
     steps:
