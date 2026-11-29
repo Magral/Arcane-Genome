@@ -58,7 +58,7 @@ for attempt in $(seq 1 8); do
   window_xml=$(adb shell cat /sdcard/arcane-window.xml 2>/dev/null | tr -d '\r' || true)
   if [[ "$window_xml" == *"Got it"* ]]; then
     printf '%s' "$window_xml" > runtime-evidence/immersive-confirmation.xml
-    bounds=$(printf '%s' "$window_xml" | python3 -c 'import re,sys; s=sys.stdin.read(); n=re.search(r"<node[^>]*text=\\"Got it\\"[^>]*>",s); m=re.search(r"bounds=\\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\\"",n.group(0)) if n else None; print(" ".join(m.groups()) if m else "")')
+    bounds=$(printf '%s' "$window_xml" | python3 -c 'import re,sys; s=sys.stdin.read(); n=re.search(r"<node[^>]*text=\"Got it\"[^>]*>",s); m=re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"",n.group(0)) if n else None; print(" ".join(m.groups()) if m else "")')
     if [[ -n "$bounds" ]]; then
       read -r x1 y1 x2 y2 <<< "$bounds"
       adb shell input tap "$(((x1+x2)/2))" "$(((y1+y2)/2))"
