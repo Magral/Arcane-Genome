@@ -97,6 +97,20 @@ ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r'
 case "$ui_status" in profile_closed\ *) ;; *) echo "Inventory screen close touch failed: $ui_status" >&2; exit 1;; esac
 echo "Character and inventory screens opened, paused, and closed by touch" | tee runtime-evidence/profile-screen-touch.txt
 
+# Closing a modal resumes the timer; allow its next autosave before force-stop.
+progress_ready=0
+for attempt in $(seq 1 60); do
+  stored=$(adb shell "cat '$dir/arcane_ci_stored' 2>/dev/null || true" | tr -d '\\r')
+  if [[ "$stored" =~ ^stored\\ ([1-9][0-9]*)$ ]]; then
+    progress_ready=1
+    break
+  fi
+  adb shell "if test -f '$dir/arcane_ci_error'; then cat '$dir/arcane_ci_error'; exit 1; fi"
+  sleep 1
+done
+test "$progress_ready" = 1
+echo "Autosave resumed after closing profile screens" | tee runtime-evidence/profile-screen-autosave.txt
+
 adb shell "cat '$dir/arcane_ci_update'"
 pid=$(adb shell pidof "$pkg" | tr -d '\r')
 test -n "$pid"
