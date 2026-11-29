@@ -36,9 +36,22 @@ sleep 5
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 read -r sw sh < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.* ([0-9]+)x([0-9]+)/\1 \2/')
-# Android shows this one-time confirmation the first time immersive mode is used.
-adb shell input tap "$((sw*86/100))" "$((sh*26/100))"
-sleep 2
+# Android displays an immersive-mode confirmation on fresh emulators.
+# Read the accessibility tree and tap the actual "Got it" button bounds.
+for attempt in $(seq 1 5); do
+  adb shell uiautomator dump /sdcard/arcane-window.xml >/dev/null 2>&1 || true
+  window_xml=$(adb shell cat /sdcard/arcane-window.xml 2>/dev/null | tr -d '\\r' || true)
+  if [[ "$window_xml" != *"Got it"* ]]; then break; fi
+  printf '%s' "$window_xml" > runtime-evidence/immersive-confirmation.xml
+  bounds=$(printf '%s' "$window_xml" | python3 -c 'import re,sys; s=sys.stdin.read(); n=re.search(r"<node[^>]*(?:text=\\"Got it\\"|content-desc=\\"Got it\\")[^>]*>",s); m=re.search(r"bounds=\\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\\"",n.group(0)) if n else None; print(" ".join(m.groups()) if m else "")')
+  if [[ -n "$bounds" ]]; then
+    read -r x1 y1 x2 y2 <<< "$bounds"
+    adb shell input tap "$(((x1+x2)/2))" "$(((y1+y2)/2))"
+  else
+    adb shell input keyevent KEYCODE_ENTER
+  fi
+  sleep 2
+done
 # Open pause with a real screen touch. If an upgrade choice appeared first,
 # select its center card, then retry and verify the actual pause button marker.
 adb shell input tap "$((sw*92/100))" "$((sh*12/100))"
