@@ -4,3 +4,9 @@ animations {
   fps: 1
   playback: PLAYBACK_LOOP_FORWARD
 }
+animations {
+  id: "arcane_obelisk"
+  images { image: "/assets/arcane_obelisk.png" }
+  fps: 1
+  playback: PLAYBACK_LOOP_FORWARD
+}

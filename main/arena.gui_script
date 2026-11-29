@@ -235,13 +235,14 @@ local function make_arena(self)
         self.tiles[#self.tiles+1]={node=n,x=x,y=y,frame=frame}
     end
     self.decor = {}
-    for i=1,14 do
-        local a=i*math.pi*2/14
-        local p=self.center+v(math.cos(a)*250,math.sin(a)*125)
-        local accent=self.biome_data.accent
-        local base=box(p,v(20,20),c(accent[1]*0.55,accent[2]*0.42,accent[3]*0.65),45)
-        local rune=circle(p+v(0,8),4,c(accent[1],accent[2],accent[3],0.85))
-        self.decor[#self.decor+1]={base=base,rune=rune,x=math.cos(a)*250,y=math.sin(a)*125}
+    local props={{-300,-190},{0,-230},{300,-190},{-300,190},{0,230},{300,190}}
+    for _,offset in ipairs(props) do
+        local x,y=offset[1],offset[2]
+        local p=self.center+v(x-self.world.x*0.5,y-self.world.y*0.25)
+        local node=gui.new_box_node(p,v(70,88))
+        gui.set_texture(node,"structures")
+        gui.play_flipbook(node,hash("arcane_obelisk"))
+        self.decor[#self.decor+1]={node=node,x=x,y=y}
     end
 end
 local function apply_enemy_modifiers(self,enemy,biome_id)
@@ -292,11 +293,6 @@ local function recolor_biome(self)
         gui.set_color(tile.node,c(tint,tint,tint))
     end
     update_room_geometry(self)
-    for _,d in ipairs(self.decor) do
-        local accent=self.biome_data.accent
-        gui.set_color(d.base,c(accent[1]*0.55,accent[2]*0.42,accent[3]*0.65))
-        gui.set_color(d.rune,c(accent[1],accent[2],accent[3],0.85))
-    end
     if self.biome_label then hud_text(self,"biome_label",self.biome_data.name.."  /  "..self.biome_data.subtitle) end
     if self.status_label then hud_text(self,"status_label","Новый биом: "..self.biome_data.name) end
 end
@@ -1292,8 +1288,7 @@ local function update_impl(self,dt)
         end
         for _,d in ipairs(self.decor) do
             local p=self.center+v(d.x-self.world.x*0.5,d.y-self.world.y*0.25)
-            gui.set_position(d.base,p)
-            gui.set_position(d.rune,p+v(0,8+math.sin(self.time*2+d.x)*2))
+            gui.set_position(d.node,p)
         end
     end
     -- Персонаж остаётся в центре камеры; ноги/плащ меняют фазу шага.
