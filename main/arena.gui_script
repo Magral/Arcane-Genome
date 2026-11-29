@@ -98,8 +98,8 @@ end
 local function update_hud_bars(self)
     local function fill(layout,node,fraction,bar_height)
         local width=math.max(1,(layout.w-2)*ui_runtime.ratio(fraction,1))
-        gui.set_size(node,v(width,bar_height))
-        gui.set_position(node,v(layout.x-layout.w*0.5+1+width*0.5,layout.y))
+        gui.set_size(node,vmath.vector3(width,bar_height,0))
+        gui.set_position(node,vmath.vector3(layout.x-layout.w*0.5+1+width*0.5,layout.y,0))
     end
     fill(self.health_bar_layout,self.health_bar_fill,self.player_hp/math.max(1,self.player_max_hp),10)
     fill(self.xp_bar_layout,self.xp_bar_fill,self.progress.xp/math.max(1,self.progress.next_xp),6)
