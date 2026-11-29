@@ -1472,7 +1472,32 @@ function update(self,dt)
         end
     end
 end
+local function map_gui_touch(self,action)
+    if not action or action.x==nil or action.y==nil then return action end
+    local window_w,window_h=window.get_size()
+    local gui_w,gui_h=gui.get_width(),gui.get_height()
+    if window_w<=0 or window_h<=0 or gui_w<=0 or gui_h<=0 then return action end
+    -- Defold keeps the GUI reference canvas centered on tall displays. Touch
+    -- coordinates arrive normalized to the full window, so remove its bars
+    -- before hit testing or the visible top controls receive lower y values.
+    local scale=math.min(window_w/gui_w,window_h/gui_h)
+    local offset_x=(window_w-gui_w*scale)*0.5
+    local offset_y=(window_h-gui_h*scale)*0.5
+    local screen_x=action.x*window_w/gui_w
+    local screen_y=(gui_h-action.y)*window_h/gui_h
+    local mapped={}
+    for key,value in pairs(action) do mapped[key]=value end
+    mapped.x=(screen_x-offset_x)/scale
+    mapped.y=gui_h-(screen_y-offset_y)/scale
+    return mapped
+end
+
 function on_input(self,action_id,action)
+    local raw_action=action
+    action=map_gui_touch(self,action)
+    if raw_action then
+        save_evidence("touch",string.format("pressed%d_id%s_expected%s_rawx%.0f_rawy%.0f_guix%.0f_guiy%.0f",raw_action.pressed and 1 or 0,tostring(action_id),tostring(hash("touch")),raw_action.x or -1,raw_action.y or -1,action.x or -1,action.y or -1),self.run_elapsed)
+    end
     if action then
         save_evidence("touch",string.format("pressed%d_id%s_expected%s_x%.0f_y%.0f",action.pressed and 1 or 0,tostring(action_id),tostring(hash("touch")),action.x or -1,action.y or -1),self.run_elapsed)
     end
