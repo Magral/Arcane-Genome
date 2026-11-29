@@ -56,9 +56,9 @@ done
 # Wait until the Defold activity regains focus before sending game touches.
 focused=0
 for attempt in $(seq 1 30); do
-  focus=$(adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tr -d '\\r' | grep -F "$pkg" || true)
+  focus=$(adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tr -d '\r' | grep -F "$pkg" || true)
   if [[ -n "$focus" ]]; then
-    printf '%s\\n' "$focus" | tee runtime-evidence/game-window-focus.txt
+    printf '%s\n' "$focus" | tee runtime-evidence/game-window-focus.txt
     focused=1
     break
   fi
