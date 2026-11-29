@@ -1,0 +1,6 @@
+animations {
+  id: "portrait"
+  images { image: "/assets/mage_portrait.png" }
+  fps: 1
+  playback: PLAYBACK_LOOP_FORWARD
+}
