@@ -1,0 +1,24 @@
+animations {
+  id: "floor_verdant"
+  images { image: "/assets/floor_verdant.png" }
+  fps: 1
+  playback: PLAYBACK_LOOP_FORWARD
+}
+animations {
+  id: "floor_ashen"
+  images { image: "/assets/floor_ashen.png" }
+  fps: 1
+  playback: PLAYBACK_LOOP_FORWARD
+}
+animations {
+  id: "floor_glacial"
+  images { image: "/assets/floor_glacial.png" }
+  fps: 1
+  playback: PLAYBACK_LOOP_FORWARD
+}
+animations {
+  id: "floor_storm"
+  images { image: "/assets/floor_storm.png" }
+  fps: 1
+  playback: PLAYBACK_LOOP_FORWARD
+}

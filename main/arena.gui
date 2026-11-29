@@ -13,3 +13,7 @@ textures {
   name: "enemies"
   texture: "/assets/enemies.atlas"
 }
+textures {
+  name: "environment"
+  texture: "/assets/environment.atlas"
+}

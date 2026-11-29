@@ -14,4 +14,17 @@ for _,case in ipairs(cases) do
         assert(sx>=-71 and sx<=case[1]+71 and sy>=-71 and sy<=case[2]+71,"tile outside visibility margin")
     end
 end
+assert(tiles.floor_frame("verdant")=="floor_verdant")
+assert(tiles.floor_frame("ashen")=="floor_ashen")
+assert(tiles.floor_frame("glacial")=="floor_glacial")
+assert(tiles.floor_frame("storm")=="floor_storm")
+assert(tiles.floor_frame("unknown")=="floor_verdant")
+for y=-3,3 do
+    for x=-3,3 do
+        local tint=tiles.floor_tint(x,y)
+        assert(tint>=0.88 and tint<=1.0,"floor tint outside safe range")
+        assert(tint==tiles.floor_tint(x,y),"floor tint is not deterministic")
+    end
+end
+print("Biomic floor atlas selection and tint tests passed")
 print("arena tile budget tests passed")

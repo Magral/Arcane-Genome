@@ -157,10 +157,13 @@ local function make_arena(self)
         local wx,wy=x*TILE,y*TILE
         local sx=self.center.x+(wx-wy)*0.5-self.world.x*0.5
         local sy=self.center.y+(wx+wy)*0.25-self.world.y*0.25
-        local palette=self.biome_data
-        local floor=((x+y)%2==0) and palette.floor or palette.alt
-        local n=box(v(sx,sy),v(TILE*0.9,TILE*0.9),c(floor[1],floor[2],floor[3]),45)
-        self.tiles[#self.tiles+1]={node=n,x=x,y=y}
+        local frame=arena_tiles.floor_frame(palette.id)
+        local tint=arena_tiles.floor_tint(x,y)
+        local n=gui.new_box_node(v(sx,sy),v(TILE*1.04,TILE*0.55))
+        gui.set_texture(n,"environment")
+        gui.play_flipbook(n,hash(frame))
+        gui.set_color(n,c(tint,tint,tint))
+        self.tiles[#self.tiles+1]={node=n,x=x,y=y,frame=frame}
     end
     self.decor = {}
     for i=1,14 do
@@ -214,9 +217,10 @@ local update_room_geometry
 local function recolor_biome(self)
     self.biome_data=biome_system.get(self.biome)
     for _,tile in ipairs(self.tiles) do
-        local palette=self.biome_data
-        local shade=((tile.x+tile.y)%2==0) and palette.floor or palette.alt
-        gui.set_color(tile.node,c(shade[1],shade[2],shade[3]))
+        tile.frame=arena_tiles.floor_frame(self.biome_data.id)
+        local tint=arena_tiles.floor_tint(tile.x,tile.y)
+        gui.play_flipbook(tile.node,hash(tile.frame))
+        gui.set_color(tile.node,c(tint,tint,tint))
     end
     update_room_geometry(self)
     for _,d in ipairs(self.decor) do
@@ -269,8 +273,16 @@ local function rebuild_room_geometry(self)
     local layout=self.active_room and self.active_room.layout or (self.route_room and self.route_room.layout)
     if not layout then return end
     for _,wall in ipairs(layout.walls or {}) do
-        local node=box(room_screen(self,wall.x,wall.y),v(58,30),c(0.16,0.2,0.27))
-        self.room_nodes[#self.room_nodes+1]={node=node,x=wall.x,y=wall.y,kind="wall"}
+        local pos=room_screen(self,wall.x,wall.y)
+        local shadow=box(pos+v(1,-23),v(62,17),c(0.012,0.018,0.028))
+        local face=box(pos+v(0,-11),v(56,20),c(0.12,0.16,0.21))
+        local top=gui.new_box_node(pos+v(0,5),v(64,32))
+        gui.set_texture(top,"environment")
+        gui.play_flipbook(top,hash(arena_tiles.floor_frame(self.biome)))
+        gui.set_color(top,c(0.7,0.75,0.82))
+        self.room_nodes[#self.room_nodes+1]={node=shadow,x=wall.x,y=wall.y,ox=1,oy=-23,kind="wall"}
+        self.room_nodes[#self.room_nodes+1]={node=face,x=wall.x,y=wall.y,oy=-11,kind="wall"}
+        self.room_nodes[#self.room_nodes+1]={node=top,x=wall.x,y=wall.y,oy=5,kind="wall"}
     end
     for _,door in ipairs(layout.doors or {}) do
         local x=(door.x-layout.cx)*dungeon.tile_size()
@@ -319,7 +331,7 @@ update_room_geometry=function(self)
                 gui.set_color(entry.node,h.active and c(1,0.15,0.1) or h.warning and c(1,0.8,0.2) or c(0.4,0.3,0.25))
             end
         end
-        gui.set_position(entry.node,room_screen(self,entry.x,entry.y))
+        gui.set_position(entry.node,room_screen(self,entry.x,entry.y)+v(entry.ox or 0,entry.oy or 0))
         if entry.kind=="secret" then gui.set_enabled(entry.node,entry.point.discovered and not entry.point.claimed) end
         if entry.point then gui.set_enabled(entry.node,not entry.point.claimed and (entry.kind~="secret" or entry.point.discovered)) end
     end
