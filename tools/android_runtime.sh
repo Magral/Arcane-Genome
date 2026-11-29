@@ -100,8 +100,8 @@ echo "Character and inventory screens opened, paused, and closed by touch" | tee
 # Closing a modal resumes the timer; allow its next autosave before force-stop.
 progress_ready=0
 for attempt in $(seq 1 60); do
-  stored=$(adb shell "cat '$dir/arcane_ci_stored' 2>/dev/null || true" | tr -d '\\r')
-  if [[ "$stored" =~ ^stored\\ ([1-9][0-9]*)$ ]]; then
+  stored=$(adb shell "cat '$dir/arcane_ci_stored' 2>/dev/null || true" | tr -d '\r')
+  if [[ "$stored" =~ ^stored\ ([1-9][0-9]*)$ ]]; then
     progress_ready=1
     break
   fi
