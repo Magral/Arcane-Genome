@@ -52,25 +52,32 @@ PY
 }
 # Android displays an immersive-mode confirmation on fresh emulators.
 # Read the accessibility tree and tap the actual "Got it" button bounds.
-for attempt in $(seq 1 5); do
+prompt_misses=0
+for attempt in $(seq 1 8); do
   adb shell uiautomator dump /sdcard/arcane-window.xml >/dev/null 2>&1 || true
   window_xml=$(adb shell cat /sdcard/arcane-window.xml 2>/dev/null | tr -d '\r' || true)
-  if [[ "$window_xml" != *"Got it"* ]]; then break; fi
-  printf '%s' "$window_xml" > runtime-evidence/immersive-confirmation.xml
-  bounds=$(printf '%s' "$window_xml" | python3 -c 'import re,sys; s=sys.stdin.read(); n=re.search(r"<node[^>]*text=\"Got it\"[^>]*>",s); m=re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"",n.group(0)) if n else None; print(" ".join(m.groups()) if m else "")')
-  if [[ -n "$bounds" ]]; then
-    read -r x1 y1 x2 y2 <<< "$bounds"
-    adb shell input tap "$(((x1+x2)/2))" "$(((y1+y2)/2))"
+  if [[ "$window_xml" == *"Got it"* ]]; then
+    printf '%s' "$window_xml" > runtime-evidence/immersive-confirmation.xml
+    bounds=$(printf '%s' "$window_xml" | python3 -c 'import re,sys; s=sys.stdin.read(); n=re.search(r"<node[^>]*text=\\"Got it\\"[^>]*>",s); m=re.search(r"bounds=\\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\\"",n.group(0)) if n else None; print(" ".join(m.groups()) if m else "")')
+    if [[ -n "$bounds" ]]; then
+      read -r x1 y1 x2 y2 <<< "$bounds"
+      adb shell input tap "$(((x1+x2)/2))" "$(((y1+y2)/2))"
+    else
+      adb shell input keyevent KEYCODE_ENTER
+    fi
+    prompt_misses=0
+    sleep 2
   else
-    adb shell input keyevent KEYCODE_ENTER
+    prompt_misses=$((prompt_misses+1))
+    if (( prompt_misses >= 3 )); then break; fi
+    sleep 1
   fi
-  sleep 2
 done
-# Dismissing Android's immersive-mode prompt temporarily removes window focus.
-# Wait until the Defold activity regains focus before sending game touches.
+# An app can be foregrounded while Android's immersive confirmation still owns the window.
+# Require the Defold window itself to have focus before sending game touches.
 focused=0
 for attempt in $(seq 1 30); do
-  focus=$(adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tr -d '\r' | grep -F "$pkg" || true)
+  focus=$(adb shell dumpsys window | grep -F 'mCurrentFocus=' | tr -d '\r' | grep -F "$pkg" || true)
   if [[ -n "$focus" ]]; then
     printf '%s\n' "$focus" | tee runtime-evidence/game-window-focus.txt
     focused=1
