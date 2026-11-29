@@ -15,30 +15,45 @@ end
 -- Прямоугольники HUD в логических координатах; кнопкам выделено место под палец.
 function M.layout(w,h)
  local r={}
- local function row(key,y,x,width,height)
-  r[key]={x=x,y=y,w=width,h=height or 24}
+ local width=math.max(1,w-36)
+ local function row(key,y,x,span,height)
+  r[key]={x=x,y=y,w=span,h=height or 20}
  end
- local width=w-36
- row("title",h-24,18,width)
- row("biome_label",h-52,18,width)
- row("route_label",h-80,18,width)
- for i,key in ipairs({"quest_button","contract_button","lab_button"}) do
-  row(key,h-128,18+(i-1)*width/3,width/3,44)
+ -- Three quiet location lines and compact player bars sit in the upper frame.
+ row("title",h-28,112,math.max(1,w-230),20)
+ row("biome_label",h-54,112,math.max(1,w-230),18)
+ row("route_label",h-78,112,math.max(1,w-230),18)
+ row("health_label",h-98,116,108,18)
+ row("progress_label",h-120,116,132,18)
+ row("material_label",h-142,112,math.max(1,w-144),18)
+ -- Six touch controls share one evenly spaced row.
+ local cell=width/6
+ for i,key in ipairs(M.menu_button_keys) do
+  row(key,h-176,18+(i-1)*cell,cell,42)
  end
- row("difficulty_label",h-182,18,width/2,44)
- row("character_button",h-182,18+width/2,width/4,44)
- row("inventory_button",h-182,18+width*3/4,width/4,44)
+ -- Secondary status stays close to the bottom actions.
+ row("status_label",148,18,width,20)
+ row("mutation_label",122,18,width,20)
+ row("element_label",96,18,width,20)
+ row("evolution_label",70,18,width,20)
  for i,key in ipairs({"recipe_button","craft_button","cross_button","evolve_button"}) do
-  row(key,24,18+(i-1)*width/4,width/4,44)
+  row(key,26,18+(i-1)*width/4,width/4,44)
  end
- row("evolution_label",76,18,width)
- row("status_label",106,18,width)
- row("element_label",136,18,width/2)
- row("health_label",136,18+width/2,width/2)
- row("mutation_label",166,18,width/2)
- row("progress_label",166,18+width/2,width/2)
- row("material_label",196,18,width)
  return r
+end
+
+function M.map_touch(gui_w,gui_h,window_w,window_h,x,y)
+ if gui_w<=0 or gui_h<=0 or window_w<=0 or window_h<=0 then return x,y end
+ local scale=math.min(window_w/gui_w,window_h/gui_h)
+ local offset_x=(window_w-gui_w*scale)*0.5
+ local offset_y=(window_h-gui_h*scale)*0.5
+ local screen_x=x*window_w/gui_w
+ local screen_y=(gui_h-y)*window_h/gui_h
+ return (screen_x-offset_x)/scale,gui_h-(screen_y-offset_y)/scale
+end
+
+function M.ratio(value,maximum)
+ return math.max(0,math.min(1,(tonumber(value) or 0)/math.max(1,tonumber(maximum) or 1)))
 end
 function M.button_at(layout,x,y)
  for _,key in ipairs(M.menu_button_keys) do

@@ -95,6 +95,15 @@ local function fit_hud(self,key)
     local scale=ui_runtime.fit(r,math.max(metrics.width or 0,conservative.width),math.max(metrics.height or 0,conservative.height))
     gui.set_scale(node,vmath.vector3(scale,scale,1))
 end
+local function update_hud_bars(self)
+    local function fill(layout,node,fraction,bar_height)
+        local width=math.max(1,(layout.w-2)*ui_runtime.ratio(fraction,1))
+        gui.set_size(node,v(width,bar_height))
+        gui.set_position(node,v(layout.x-layout.w*0.5+1+width*0.5,layout.y))
+    end
+    fill(self.health_bar_layout,self.health_bar_fill,self.player_hp/math.max(1,self.player_max_hp),10)
+    fill(self.xp_bar_layout,self.xp_bar_fill,self.progress.xp/math.max(1,self.progress.next_xp),6)
+end
 local function hud_text(self,key,value)
     self.hud_cache=self.hud_cache or {}
     if ui_runtime.changed(self.hud_cache,key,value) then gui.set_text(self[key],value);fit_hud(self,key) end
@@ -969,6 +978,21 @@ local function init_impl(self)
     recolor_biome(self)
     build_mage(self)
     self.hud_layout=ui_runtime.layout(w,h)
+    self.hud_header_bg=box(v(w*0.5,h-78),v(w-24,156),c(0.025,0.04,0.075,0.92))
+    self.hud_header_accent=box(v(w*0.5,h-154),v(w-32,2),c(0.52,0.28,0.08,0.9))
+    self.hud_portrait_frame=box(v(58,h-70),v(78,98),c(0.36,0.24,0.12,1))
+    self.hud_portrait=gui.new_box_node(v(58,h-70),v(68,88))
+    gui.set_texture(self.hud_portrait,"mage")
+    gui.play_flipbook(self.hud_portrait,"idle")
+    gui.move_below(self.hud_portrait_frame,self.hud_portrait)
+    local bar_width=math.max(160,w-290)
+    local bar_x=260+bar_width*0.5
+    self.health_bar_layout={x=bar_x,y=h-98,w=bar_width,h=14}
+    self.xp_bar_layout={x=bar_x,y=h-120,w=bar_width,h=10}
+    self.health_bar_track=box(v(bar_x,h-98),v(bar_width,14),c(0.055,0.075,0.10,1))
+    self.health_bar_fill=box(v(260,h-98),v(1,10),c(0.26,0.82,0.48,1))
+    self.xp_bar_track=box(v(bar_x,h-120),v(bar_width,10),c(0.055,0.075,0.10,1))
+    self.xp_bar_fill=box(v(260,h-120),v(1,6),c(0.28,0.68,0.96,1))
     self.title=gui.new_text_node(v(18,h-26),"АРКАННЫЙ ГЕНОМ")
     gui.set_color(self.title,c(0.72,0.82,1))
     self.element_label=gui.new_text_node(v(18,24),"ОГОНЬ • ЛЁД • ГРОМ")
@@ -1027,7 +1051,7 @@ local function init_impl(self)
     end
     self.quest_button=gui.new_text_node(v(78,h-54),"ЗАДАНИЯ")
     self.contract_button=gui.new_text_node(v(178,h-54),"[ КОНТРАКТЫ ]")
-    self.difficulty_label=gui.new_text_node(v(190,h-108),"СЛОЖНОСТЬ: "..run_modes.get(self.run_difficulty).name)
+    self.difficulty_label=gui.new_text_node(v(190,h-108),run_modes.get(self.run_difficulty).name)
     self.character_button=gui.new_text_node(v(0,0),"ПЕРСОНАЖ")
     self.inventory_button=gui.new_text_node(v(0,0),"ИНВЕНТАРЬ")
     gui.set_color(self.quest_button,c(0.55,0.95,0.82));gui.set_color(self.contract_button,c(1,0.78,0.36));gui.set_color(self.difficulty_label,c(1,0.65,0.5))
@@ -1035,6 +1059,7 @@ local function init_impl(self)
     self.recipe_index=1
     self.evolution_label=gui.new_text_node(v(w*0.5,22),"ГЕНЕТИКА")
     gui.set_color(self.evolution_label,c(0.55,0.95,0.82))
+    gui.set_enabled(self.evolution_label,false)
     self.material_label=gui.new_text_node(v(w-300,50),"ПЕПЕЛ 0  ЛЁД 0  ГРОМ 0  ПРИЗМА 0")
     gui.set_pivot(self.material_label,gui.PIVOT_W)
     gui.set_color(self.material_label,c(0.65,0.9,0.85))
@@ -1318,8 +1343,9 @@ local function update_impl(self,dt)
             end
         end
     end
-    hud_text(self,"health_label","ЗД "..self.player_hp.." / "..self.player_max_hp)
-    hud_text(self,"progress_label","УР. "..self.progress.level.."  ОП. "..self.progress.xp.."/"..self.progress.next_xp.."  ДНК "..self.progress.materials.."  ЗАБЕГ "..math.floor(self.run_elapsed/60).."м")
+    hud_text(self,"health_label","ЗД "..self.player_hp.."/"..self.player_max_hp)
+    hud_text(self,"progress_label","УР. "..self.progress.level.."  "..self.progress.xp.."/"..self.progress.next_xp)
+    update_hud_bars(self)
     for i=#self.pickups,1,-1 do
         local item=self.pickups[i]
         item.phase=item.phase+dt
@@ -1342,7 +1368,7 @@ local function update_impl(self,dt)
         end
     end
     local mats=self.evolution.materials
-    hud_text(self,"material_label","ПЕПЕЛ "..mats.cinder.."  ЛЁД "..mats.frost.."  ГРОМ "..mats.storm.."  ПРИЗМА "..mats.prism)
+    hud_text(self,"material_label","ПЕП "..mats.cinder.." • ИНЕЙ "..mats.frost.." • ГРОМ "..mats.storm.." • ПР "..mats.prism)
     if self.last_drop then hud_text(self,"status_label","+"..self.last_drop.xp.." XP  "..(self.last_drop.item and self.last_drop.item.name or "геноматериалы")) end
     if self.contracts and self.contracts[1] then hud_text(self,"contract_button","[ КОНТРАКТЫ "..contract_system.progress_text(self.contracts,self.contracts[1]).." ]") end
     if self.player_hp<=0 then finish_run(self);return end
@@ -1477,18 +1503,9 @@ local function map_gui_touch(self,action)
     local window_w,window_h=window.get_size()
     local gui_w,gui_h=gui.get_width(),gui.get_height()
     if window_w<=0 or window_h<=0 or gui_w<=0 or gui_h<=0 then return action end
-    -- Defold keeps the GUI reference canvas centered on tall displays. Touch
-    -- coordinates arrive normalized to the full window, so remove its bars
-    -- before hit testing or the visible top controls receive lower y values.
-    local scale=math.min(window_w/gui_w,window_h/gui_h)
-    local offset_x=(window_w-gui_w*scale)*0.5
-    local offset_y=(window_h-gui_h*scale)*0.5
-    local screen_x=action.x*window_w/gui_w
-    local screen_y=(gui_h-action.y)*window_h/gui_h
     local mapped={}
     for key,value in pairs(action) do mapped[key]=value end
-    mapped.x=(screen_x-offset_x)/scale
-    mapped.y=gui_h-(screen_y-offset_y)/scale
+    mapped.x,mapped.y=ui_runtime.map_touch(gui_w,gui_h,window_w,window_h,action.x,action.y)
     return mapped
 end
 
@@ -1684,7 +1701,7 @@ function on_input(self,action_id,action)
             for i,id in ipairs(unlocked) do if id==self.run_difficulty then index=i end end
             self.run_difficulty=unlocked[index%#unlocked+1];self.profile.meta.selected_difficulty=self.run_difficulty
             self.route.endless=self.run_difficulty=="endless";self.difficulty_scale=run_modes.scale(self.run_difficulty,self.route_index-1)
-            hud_text(self,"difficulty_label","СЛОЖНОСТЬ: "..run_modes.get(self.run_difficulty).name);persist_profile(self);return true
+            hud_text(self,"difficulty_label",run_modes.get(self.run_difficulty).name);persist_profile(self);return true
         end
         if hud_button=="quest_button" then open_quest_npc(self,self.quests.active or "archivist");return true end
         if hud_button=="contract_button" then open_contracts(self);return true end
