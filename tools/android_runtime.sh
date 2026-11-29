@@ -36,6 +36,9 @@ sleep 5
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 read -r sw sh < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.* ([0-9]+)x([0-9]+)/\1 \2/')
+# Android shows this one-time confirmation the first time immersive mode is used.
+adb shell input tap "$((sw*86/100))" "$((sh*26/100))"
+sleep 2
 # Open pause with a real screen touch. If an upgrade choice appeared first,
 # select its center card, then retry and verify the actual pause button marker.
 adb shell input tap "$((sw*92/100))" "$((sh*1/100))"
