@@ -202,6 +202,8 @@ local function build_mage(self)
 end
 local function make_arena(self)
     self.tiles = {}
+    -- Ненулевой подложкой закрываем субпиксельные щели и поля за границей пола.
+    self.floor_backdrop=box(v(self.w*0.5,self.h*0.5),v(self.w+TILE*2,self.h+TILE*2),c(0.055,0.052,0.085))
     -- Генерируем только тайлы, чьи ромбические границы могут попасть в экран.
     -- Большая сетка ±cols/rows создавала более 1400 GUI nodes и превышала лимит 512.
     for _,cell in ipairs(arena_tiles.visible(self.w,self.h,TILE)) do
@@ -215,7 +217,7 @@ local function make_arena(self)
         local n=gui.new_box_node(v(sx,sy),v(TILE*1.12,TILE*0.60))
         gui.set_texture(n,"environment")
         gui.play_flipbook(n,hash(frame))
-        if (x+y)%2~=0 then gui.set_rotation(n,vmath.quat_rotation_z(math.rad(180))) end
+        gui.set_rotation(n,vmath.quat_rotation_z(math.rad(arena_tiles.floor_rotation(x,y))))
         gui.set_color(n,c(tint,tint,tint))
         self.tiles[#self.tiles+1]={node=n,x=x,y=y,frame=frame}
     end

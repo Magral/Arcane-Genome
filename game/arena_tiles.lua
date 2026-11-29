@@ -1,11 +1,16 @@
 -- Видимые изометрические тайлы пола без создания узлов за пределами экрана.
 local M={}
 local FLOOR_FRAMES={verdant="floor_verdant",ashen="floor_ashen",glacial="floor_glacial",storm="floor_storm"}
-local FLOOR_TINTS={0.88,0.92,0.96,1.0}
+local FLOOR_TINTS={0.82,0.845,0.87,0.895,0.92,0.945,0.97,1.0}
 function M.floor_frame(biome_id) return FLOOR_FRAMES[biome_id] or FLOOR_FRAMES.verdant end
 function M.floor_tint(x,y)
-    local index=(math.floor(x)*13+math.floor(y)*7)%#FLOOR_TINTS
+    local ix,iy=math.floor(x),math.floor(y)
+    local index=(ix*13+iy*7+ix*iy*3)%#FLOOR_TINTS
     return FLOOR_TINTS[index+1]
+end
+function M.floor_rotation(x,y)
+    local ix,iy=math.floor(x),math.floor(y)
+    return ((ix*7+iy*11+ix*iy*3)%2)*180
 end
 function M.visible(width,height,tile)
     local margin=tile*0.8

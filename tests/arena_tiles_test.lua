@@ -19,12 +19,19 @@ assert(tiles.floor_frame("ashen")=="floor_ashen")
 assert(tiles.floor_frame("glacial")=="floor_glacial")
 assert(tiles.floor_frame("storm")=="floor_storm")
 assert(tiles.floor_frame("unknown")=="floor_verdant")
-for y=-3,3 do
-    for x=-3,3 do
+local tint_values={}
+for y=-8,8 do
+    for x=-8,8 do
         local tint=tiles.floor_tint(x,y)
-        assert(tint>=0.88 and tint<=1.0,"floor tint outside safe range")
+        assert(tint>=0.82 and tint<=1.0,"floor tint outside safe range")
         assert(tint==tiles.floor_tint(x,y),"floor tint is not deterministic")
+        tint_values[tint]=true
+        local rotation=tiles.floor_rotation(x,y)
+        assert(rotation==0 or rotation==180,"floor rotation is invalid")
+        assert(rotation==tiles.floor_rotation(x,y),"floor rotation is not deterministic")
     end
 end
+local unique=0;for _ in pairs(tint_values) do unique=unique+1 end
+assert(unique>=6,"floor tint variation is too subtle")
 print("Biomic floor atlas selection and tint tests passed")
 print("arena tile budget tests passed")
