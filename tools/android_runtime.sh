@@ -28,7 +28,7 @@ profile=$(adb shell "find /data/user/0/$pkg -type f -name arcane_genome_profile"
 test -n "$profile"
 dir=$(dirname "$profile")
 adb shell "touch '$dir/arcane_ci_probe'"
-adb shell "rm -f '$dir/arcane_ci_error' '$dir/arcane_ci_update' '$dir/arcane_ci_stored' '$dir/arcane_ci_loaded'"
+adb shell "rm -f '$dir/arcane_ci_error' '$dir/arcane_ci_update' '$dir/arcane_ci_stored' '$dir/arcane_ci_loaded' '$dir/arcane_ci_ui'"
 adb logcat -c
 adb shell monkey -p "$pkg" 1
 sleep 5
@@ -63,6 +63,40 @@ for attempt in $(seq 1 120); do
 done
 test "$progress_ready" = 1
 adb shell "if test -f '$dir/arcane_ci_error'; then cat '$dir/arcane_ci_error'; exit 1; fi"
+
+# Open the character screen using the HUD touch target and verify that simulation pauses.
+adb shell input tap "$((sw*62/100))" "$((sh*14/100))"
+sleep 1
+ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
+case "$ui_status" in profile_character\ *) ;; *) echo "Character HUD button did not open its screen: $ui_status" >&2; exit 1;; esac
+adb shell "rm -f '$dir/arcane_ci_stored'"
+sleep 12
+if adb shell "test -f '$dir/arcane_ci_stored'"; then
+  echo "Simulation advanced while character screen was open" >&2
+  exit 1
+fi
+adb shell input tap "$((sw*88/100))" "$((sh*23/100))"
+sleep 1
+ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
+case "$ui_status" in profile_closed\ *) ;; *) echo "Character screen close touch failed: $ui_status" >&2; exit 1;; esac
+
+# Open the inventory screen, check its touch dispatch, and confirm its modal pauses simulation.
+adb shell input tap "$((sw*74/100))" "$((sh*14/100))"
+sleep 1
+ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
+case "$ui_status" in profile_inventory\ *) ;; *) echo "Inventory HUD button did not open its screen: $ui_status" >&2; exit 1;; esac
+adb shell "rm -f '$dir/arcane_ci_stored'"
+sleep 12
+if adb shell "test -f '$dir/arcane_ci_stored'"; then
+  echo "Simulation advanced while inventory screen was open" >&2
+  exit 1
+fi
+adb shell input tap "$((sw*88/100))" "$((sh*23/100))"
+sleep 1
+ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
+case "$ui_status" in profile_closed\ *) ;; *) echo "Inventory screen close touch failed: $ui_status" >&2; exit 1;; esac
+echo "Character and inventory screens opened, paused, and closed by touch" | tee runtime-evidence/profile-screen-touch.txt
+
 adb shell "cat '$dir/arcane_ci_update'"
 pid=$(adb shell pidof "$pkg" | tr -d '\r')
 test -n "$pid"

@@ -1398,9 +1398,15 @@ function on_input(self,action_id,action)
         end
         if self.profile_screen_open then
             local profile_action=profile_screens.button_at(self.profile_screen_layout,action.x,action.y)
-            if profile_action=="close" then set_profile_screen(self,false)
-            elseif profile_action=="character_tab" then set_profile_screen(self,true,"character")
-            elseif profile_action=="inventory_tab" then set_profile_screen(self,true,"inventory")
+            if profile_action=="close" then
+                set_profile_screen(self,false)
+                save_evidence("ui","profile_closed",self.run_elapsed)
+            elseif profile_action=="character_tab" then
+                set_profile_screen(self,true,"character")
+                save_evidence("ui","profile_character",self.run_elapsed)
+            elseif profile_action=="inventory_tab" then
+                set_profile_screen(self,true,"inventory")
+                save_evidence("ui","profile_inventory",self.run_elapsed)
             elseif profile_action=="previous" then self.inventory_page=math.max(1,self.inventory_page-1);refresh_profile_screen(self)
             elseif profile_action=="next" then self.inventory_page=self.inventory_page+1;refresh_profile_screen(self) end
             return true
@@ -1524,8 +1530,16 @@ function on_input(self,action_id,action)
             return true
         end
         local hud_button=ui_runtime.button_at(self.hud_layout,action.x,action.y)
-        if hud_button=="character_button" then set_profile_screen(self,true,"character");return true end
-        if hud_button=="inventory_button" then set_profile_screen(self,true,"inventory");return true end
+        if hud_button=="character_button" then
+            set_profile_screen(self,true,"character")
+            save_evidence("ui","profile_character",self.run_elapsed)
+            return true
+        end
+        if hud_button=="inventory_button" then
+            set_profile_screen(self,true,"inventory")
+            save_evidence("ui","profile_inventory",self.run_elapsed)
+            return true
+        end
         if hud_button=="difficulty_label" then
             local unlocked=run_modes.list(self.meta);local index=1
             for i,id in ipairs(unlocked) do if id==self.run_difficulty then index=i end end
