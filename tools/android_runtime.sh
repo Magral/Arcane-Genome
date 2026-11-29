@@ -52,6 +52,20 @@ for attempt in $(seq 1 5); do
   fi
   sleep 2
 done
+# Dismissing Android's immersive-mode prompt temporarily removes window focus.
+# Wait until the Defold activity regains focus before sending game touches.
+focused=0
+for attempt in $(seq 1 30); do
+  focus=$(adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tr -d '\\r' | grep -F "$pkg" || true)
+  if [[ -n "$focus" ]]; then
+    printf '%s\\n' "$focus" | tee runtime-evidence/game-window-focus.txt
+    focused=1
+    break
+  fi
+  sleep 1
+done
+test "$focused" = 1
+sleep 1
 # Open pause with a real screen touch. If an upgrade choice appeared first,
 # select its center card, then retry and verify the actual pause button marker.
 adb shell input tap "$((sw*92/100))" "$((sh*12/100))"
