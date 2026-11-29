@@ -173,9 +173,11 @@ tap_gui 636 980
 sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 case "$ui_status" in profile_closed\ *) ;; *) echo "Inventory screen close touch failed: $ui_status" >&2; exit 1;; esac
+# A level-up modal can pause the arena again as soon as the profile closes.
+clear_level_up_choice
 echo "Character and inventory screens opened, paused, and closed by touch" | tee runtime-evidence/profile-screen-touch.txt
 
-# Closing a modal resumes the timer; allow its next autosave before force-stop.
+# Closing profile screens resumes the timer; allow its next autosave before force-stop.
 progress_ready=0
 for attempt in $(seq 1 60); do
   stored=$(adb shell "cat '$dir/arcane_ci_stored' 2>/dev/null || true" | tr -d '\r')
@@ -186,7 +188,12 @@ for attempt in $(seq 1 60); do
   adb shell "if test -f '$dir/arcane_ci_error'; then cat '$dir/arcane_ci_error'; exit 1; fi"
   sleep 1
 done
-test "$progress_ready" = 1
+if [[ "$progress_ready" != 1 ]]; then
+  adb exec-out screencap -p > runtime-evidence/profile-autosave-timeout.png
+  adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true; cat '$dir/arcane_ci_choice' 2>/dev/null || true; cat '$dir/arcane_ci_touch' 2>/dev/null || true" > runtime-evidence/profile-autosave-state.txt
+  echo "Autosave did not resume within 60 seconds after clearing profile modals" >&2
+  exit 1
+fi
 echo "Autosave resumed after closing profile screens" | tee runtime-evidence/profile-screen-autosave.txt
 
 adb shell "cat '$dir/arcane_ci_update'"
