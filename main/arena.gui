@@ -10,6 +10,10 @@ textures {
   texture: "/assets/portrait.atlas"
 }
 textures {
+  name: "structures"
+  texture: "/assets/structures.atlas"
+}
+textures {
   name: "mage"
   texture: "/assets/mage.atlas"
 }

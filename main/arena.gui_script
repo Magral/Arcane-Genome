@@ -341,17 +341,15 @@ local function rebuild_room_geometry(self)
     self.room_nodes={}
     local layout=self.active_room and self.active_room.layout or (self.route_room and self.route_room.layout)
     if not layout then return end
-    for _,wall in ipairs(layout.walls or {}) do
+    local walls={}
+    for _,wall in ipairs(layout.walls or {}) do walls[#walls+1]=wall end
+    table.sort(walls,function(a,b) return (a.x+a.y)>(b.x+b.y) end)
+    for _,wall in ipairs(walls) do
         local pos=room_screen(self,wall.x,wall.y)
-        local shadow=box(pos+v(1,-23),v(62,17),c(0.012,0.018,0.028))
-        local face=box(pos+v(0,-11),v(56,20),c(0.12,0.16,0.21))
-        local top=gui.new_box_node(pos+v(0,5),v(64,32))
-        gui.set_texture(top,"environment")
-        gui.play_flipbook(top,hash(arena_tiles.floor_frame(self.biome)))
-        gui.set_color(top,c(0.7,0.75,0.82))
-        self.room_nodes[#self.room_nodes+1]={node=shadow,x=wall.x,y=wall.y,ox=1,oy=-23,kind="wall"}
-        self.room_nodes[#self.room_nodes+1]={node=face,x=wall.x,y=wall.y,oy=-11,kind="wall"}
-        self.room_nodes[#self.room_nodes+1]={node=top,x=wall.x,y=wall.y,oy=5,kind="wall"}
+        local node=gui.new_box_node(pos+v(0,-5),v(82,82))
+        gui.set_texture(node,"structures")
+        gui.play_flipbook(node,hash("basalt_wall"))
+        self.room_nodes[#self.room_nodes+1]={node=node,x=wall.x,y=wall.y,oy=-5,kind="wall"}
     end
     for _,door in ipairs(layout.doors or {}) do
         local x=(door.x-layout.cx)*dungeon.tile_size()
