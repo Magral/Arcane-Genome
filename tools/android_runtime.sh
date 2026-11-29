@@ -38,17 +38,17 @@ adb shell wm dismiss-keyguard
 read -r sw sh < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.* ([0-9]+)x([0-9]+)/\1 \2/')
 # Open pause with a real screen touch. If an upgrade choice appeared first,
 # select its center card, then retry and verify the actual pause button marker.
-adb shell input tap "$((sw*92/100))" "$((sh*2/100))"
+adb shell input tap "$((sw*92/100))" "$((sh*1/100))"
 sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 if [[ ! "$ui_status" =~ ^pause_open ]]; then
   adb shell input tap "$((sw/2))" "$((sh*56/100))"
   sleep 1
-  adb shell input tap "$((sw*92/100))" "$((sh*2/100))"
+  adb shell input tap "$((sw*92/100))" "$((sh*1/100))"
   sleep 1
   ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 fi
-case "$ui_status" in pause_open\ *) ;; *) echo "Pause HUD button did not open its screen: $ui_status" >&2; exit 1;; esac
+case "$ui_status" in pause_open\ *) ;; *) adb exec-out screencap -p > runtime-evidence/pause-touch-failed.png; echo "Pause HUD button did not open its screen: $ui_status" >&2; exit 1;; esac
 adb shell "rm -f '$dir/arcane_ci_stored'"
 sleep 12
 if adb shell "test -f '$dir/arcane_ci_stored'"; then
