@@ -36,6 +36,20 @@ sleep 5
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 read -r sw sh < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.* ([0-9]+)x([0-9]+)/\1 \2/')
+# Convert reference-canvas GUI coordinates to Android screen pixels, including fit bars.
+tap_gui() {
+  local gx="$1" gy="$2" tx ty
+  read -r tx ty < <(python3 - "$sw" "$sh" "$gx" "$gy" <<'PY'
+import sys
+sw,sh,gx,gy=map(float,sys.argv[1:])
+scale=min(sw/720.0,sh/1280.0)
+ox=(sw-720.0*scale)*0.5
+oy=(sh-1280.0*scale)*0.5
+print(round(ox+gx*scale),round(oy+(1280.0-gy)*scale))
+PY
+)
+  adb shell input tap "$tx" "$ty"
+}
 # Android displays an immersive-mode confirmation on fresh emulators.
 # Read the accessibility tree and tap the actual "Got it" button bounds.
 for attempt in $(seq 1 5); do
@@ -68,13 +82,13 @@ test "$focused" = 1
 sleep 1
 # Open pause with a real screen touch. If an upgrade choice appeared first,
 # select its center card, then retry and verify the actual pause button marker.
-adb shell input tap "$((sw*92/100))" "$((sh*12/100))"
+tap_gui 664 1256
 sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 if [[ ! "$ui_status" =~ ^pause_open ]]; then
-  adb shell input tap "$((sw/2))" "$((sh*56/100))"
+  tap_gui 360 563
   sleep 1
-  adb shell input tap "$((sw*92/100))" "$((sh*12/100))"
+  tap_gui 664 1256
   sleep 1
   ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 fi
@@ -87,13 +101,13 @@ if adb shell "test -f '$dir/arcane_ci_stored'"; then
 fi
 echo "Pause touch stopped autosave progression" | tee runtime-evidence/pause-touch.txt
 # Resume through the visible button and verify its touch marker.
-adb shell input tap "$((sw/2))" "$((sh*55/100))"
+tap_gui 360 570
 sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 case "$ui_status" in pause_closed\ *) ;; *) echo "Pause resume touch failed: $ui_status" >&2; exit 1;; esac
 # A level-up pauses simulation until its card is selected. Periodically tap
 # the center card during this wait; without a modal it is a harmless move tap.
-adb shell input tap "$((sw*3/5))" "$((sh/2))"
+tap_gui 432 640
 # Software rendering can advance simulation much more slowly than wall time.
 # Wait for an actual successful autosave with positive simulation time.
 progress_ready=0
@@ -104,17 +118,17 @@ for attempt in $(seq 1 120); do
     progress_ready=1
     break
   fi
-  if (( attempt % 4 == 1 )); then adb shell input tap "$((sw/2))" "$((sh*56/100))"; fi
+  if (( attempt % 4 == 1 )); then tap_gui 360 563; fi
   sleep 5
 done
 test "$progress_ready" = 1
 adb shell "if test -f '$dir/arcane_ci_error'; then cat '$dir/arcane_ci_error'; exit 1; fi"
 
 # Clear a possible level-up card before testing the HUD screen.
-adb shell input tap "$((sw/2))" "$((sh*56/100))"
+tap_gui 360 563
 sleep 1
 # Open the character screen using the HUD touch target and verify that simulation pauses.
-adb shell input tap "$((sw*62/100))" "$((sh*22/100))"
+tap_gui 445 1098
 sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 case "$ui_status" in profile_character\ *) ;; *) echo "Character HUD button did not open its screen: $ui_status" >&2; exit 1;; esac
@@ -124,16 +138,16 @@ if adb shell "test -f '$dir/arcane_ci_stored'"; then
   echo "Simulation advanced while character screen was open" >&2
   exit 1
 fi
-adb shell input tap "$((sw*88/100))" "$((sh*23/100))"
+tap_gui 636 980
 sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 case "$ui_status" in profile_closed\ *) ;; *) echo "Character screen close touch failed: $ui_status" >&2; exit 1;; esac
 
 # Clear a possible level-up card before testing the inventory button.
-adb shell input tap "$((sw/2))" "$((sh*56/100))"
+tap_gui 360 563
 sleep 1
 # Open the inventory screen, check its touch dispatch, and confirm its modal pauses simulation.
-adb shell input tap "$((sw*86/100))" "$((sh*22/100))"
+tap_gui 616 1098
 sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 case "$ui_status" in profile_inventory\ *) ;; *) echo "Inventory HUD button did not open its screen: $ui_status" >&2; exit 1;; esac
@@ -143,7 +157,7 @@ if adb shell "test -f '$dir/arcane_ci_stored'"; then
   echo "Simulation advanced while inventory screen was open" >&2
   exit 1
 fi
-adb shell input tap "$((sw*88/100))" "$((sh*23/100))"
+tap_gui 636 980
 sleep 1
 ui_status=$(adb shell "cat '$dir/arcane_ci_ui' 2>/dev/null || true" | tr -d '\r')
 case "$ui_status" in profile_closed\ *) ;; *) echo "Inventory screen close touch failed: $ui_status" >&2; exit 1;; esac
