@@ -16,6 +16,7 @@ update_frequency = 60
 game_binding = /input/game.input_bindingc
 
 [android]
+immersive_mode = 1
 package = com.magral.arcanegenome
 version_code = 101
 
